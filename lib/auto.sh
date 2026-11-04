@@ -4,13 +4,83 @@
 # harness.sh가 source한다. 단독 실행하지 않는다.
 
 RUN_LOG=""
+RUN_SHOWN=0               # 마지막으로 화면에 줄을 낸 시각(epoch)
+RUN_DONE=0                # 결과를 남겼는가 — 남기지 못하고 끝나면 비정상 종료로 기록한다
+RUN_NAP=""                # 기다리는 중인 sleep의 pid
+declare -gA RUN_LAST=()   # Task별 마지막으로 로그에 남긴 줄
 
-run_log() { printf '%s %s\n' "$(date +%T)" "$*" | tee -a "$RUN_LOG"; }
+# 로그 파일에 먼저 쓰고 화면(stdout)에도 낸다. 화면 쪽이 끊기면 PIPE trap(141)으로 멈추되 그때까지의 기록은 남는다.
+run_log() { local l; l="$(date +%T) $*"; printf '%s\n' "$l" >>"$RUN_LOG"; printf '%s\n' "$l" 2>/dev/null; RUN_SHOWN=$(date +%s); }
 
-run_child() {  # 하위 명령을 실행하고 결과 한 줄을 로그에 남긴다 → OUT·RC
+# 하위 명령을 실행하고 결과 한 줄을 로그에 남긴다 → OUT·RC.
+# 같은 Task의 직전 줄과 같으면(착수 대기 중 재시도, 실행 중 관측) 다시 남기지 않는다. 로그에는 바뀐 것만 남는다.
+run_child() {
+  local line
   harness_child "$@"
-  run_log "  $* → $( ((RC == 0)) && echo ok || echo "실패: $(last_line)")"
+  line="  $* → $( ((RC == 0)) && echo ok || echo "실패: $(last_line)")"
+  if [[ "${RUN_LAST[${2:-_}]:-}" != "$line" ]]; then RUN_LAST[${2:-_}]="$line"; run_log "$line"; fi
   return "$RC"
+}
+
+# 바뀐 것 없이 기다릴 때 사람이 보는 화면에만 내는 요약 한 줄. 로그 파일에는 쓰지 않는다(로그를 따라 읽는 쪽을 깨우지 않게).
+run_beat() {  # STARTED(epoch) 실행_중 착수_대기 보류 — 목록은 공백으로 구분
+  local s="진행 중 ($(( ($(date +%s) - $1) / 60 ))분) — 실행 중: $2"
+  [[ -z "$3" ]] || s+=" · 착수 대기: $3"
+  [[ -z "$4" ]] || s+=" · 보류: $4"
+  printf '%s %s\n' "$(date +%T)" "$s" 2>/dev/null
+  RUN_SHOWN=$(date +%s)
+}
+
+# poll 대기. sleep을 백그라운드로 두고 기다린다 — 전경 sleep은 끝날 때까지 trap(중단 신호)을 미룬다.
+run_nap() {
+  [[ -z "${HARNESS_NO_SLEEP:-}" ]] || return 0
+  sleep "$1" & RUN_NAP=$!
+  wait "$RUN_NAP" || true
+  RUN_NAP=""
+}
+
+# run 잠금 상태 (run과 status가 같은 기준으로 본다) → none | nopid | live:PID | dead
+run_lock_state() {  # LOCK
+  local p
+  [[ -d "$1" ]] || { echo none; return 0; }
+  p="$(cat "$1/pid" 2>/dev/null || true)"
+  if [[ -z "$p" ]]; then echo nopid
+  elif [[ "$p" =~ ^[1-9][0-9]*$ ]] && kill -0 "$p" 2>/dev/null; then echo "live:$p"
+  else echo dead; fi
+}
+
+# 잠금을 쥔 run이 살아 있으면 거절한다. pid가 죽은 잠금은 지나간다(잠글 때 회수한다).
+run_lock_check() {  # LOCK MILESTONE
+  local s
+  s="$(run_lock_state "$1")"
+  case "$s" in
+    # 잠금 폴더를 만든 직후 pid를 쓰기 전일 수 있어 pid가 없으면 도는 중으로 본다(두 run이 함께 돌지 않게).
+    nopid) die "$2 자동 진행 잠금($(rel "$1"))에 pid가 없습니다. 막 시작하는 run이 아니면(몇 초 뒤에도 그대로면) 그 폴더를 지운 뒤 다시 실행한다." ;;
+    live:*) die "$2 자동 진행이 이미 실행 중입니다 (pid ${s#live:}). 새로 띄우지 말고 그 run을 확인한다: status · 로그 .harness/runtime/run-$2.log" ;;
+  esac
+}
+
+# 중단 신호: 정리(run_exit)가 두 번째 신호에 끊기지 않게 먼저 막고 끝낸다.
+run_stop() { trap '' INT TERM HUP PIPE; exit "$1"; }
+
+# 결과를 남기지 못하고 끝나면(오류·중단) 로그와 결과 파일에도 남긴다. 로그를 따라 읽는 Orchestrator와 status가 끝난 것을 알게.
+# 기록·정리를 먼저 하고 화면 알림은 마지막에 한다. 정리 중에는 신호나 끊긴 출력으로 멈추지 않는다.
+run_exit() {  # RC MILESTONE LOCK
+  local msg="" why
+  set +e; trap - ERR; trap '' PIPE INT TERM HUP
+  [[ -z "$RUN_NAP" ]] || kill "$RUN_NAP" 2>/dev/null || true
+  if (( ! RUN_DONE )); then
+    case "$1" in
+      129|130|143) why="신호로 중단" ;;
+      141) why="출력이 끊김" ;;
+      *) why="오류 — 이 터미널(Pane)의 마지막 오류를 확인한다" ;;
+    esac
+    msg="$(date +%T) run $2 비정상 종료 (exit $1, $why) — 결과를 남기지 못했습니다"
+    printf '%s\n' "$msg" >>"$RUN_LOG" 2>/dev/null || true
+    printf '%s error\n' "$(now)" >"$ROOT/.harness/runtime/run-$2.result" 2>/dev/null || true
+  fi
+  rm -rf -- "$3"; rm -f -- ${TMP_FILES[@]+"${TMP_FILES[@]}"}
+  [[ -z "$msg" ]] || printf '%s\n' "$msg" >&2 2>/dev/null || true
 }
 
 last_line() { { grep -v '^\[harness\]' <<<"$OUT" || true; } | { grep -v '^[[:space:]]*$' || true; } | tail -n 1; }
@@ -157,6 +227,7 @@ failover() {  # TASK ROLE REASON DETAIL → 0 자동 처리함, 1 사용자 판�
   [[ -z "$SP_LEVEL" ]] || record_level "$t" "$SP_LEVEL" "$req" \
     "다른 회사 에이전트를 쓸 수 없어 자동으로 낮춤: $reason $detail (원작업자 $cur)" "자동 (review.fallback_level)"
   commit_harness "$t 자동 교체 $cur → $next ($reason)"
+  unset 'RUN_LAST[$t]'   # 상태를 run_child 밖에서 바꿨다 — 교체 뒤 다시 착수하는 줄도 새로 남긴다
   run_log "  자동 교체: $t $role $cur → $next ($reason)${note:+ — $note}"
   return 0
 }
@@ -301,8 +372,8 @@ step_task() {  # TASK → STEP_PROGRESS STEP_RUNNING STEP_STOP STEP_WAIT
 }
 
 cmd_run() {
-  local m="${1:-}" max_min poll=30 in_pane=0 lock deadline result="" progressed running t st
-  local -a tasks=() waits=()
+  local m="${1:-}" max_min poll=30 in_pane=0 lock deadline started beat result="" progressed t st endl summary
+  local -a tasks=() waits=() busy=() wids=() holds=()
   local -A held=()
   [[ -n "$m" ]] || die "사용법: run MILESTONE [--max-minutes N] [--poll SEC] [--in-pane]"
   need_id "$m"; shift
@@ -321,40 +392,49 @@ cmd_run() {
   mapfile -t tasks < <(milestone_tasks "$m")
   (( ${#tasks[@]} > 0 )) || die "$m에 속한 Task가 없습니다."
   [[ -f "$(plan_file "$m")" ]] || die "$m 계획이 승인되지 않았습니다 (approve-plan $m --confirm-user-approval)."
+  lock="$ROOT/.harness/runtime/run-$m.lock"
+  run_lock_check "$lock" "$m"   # 이미 도는 run이 있으면 Pane을 만들기 전에 거절한다(새 Pane이 곧바로 실패해 남지 않게)
 
   if (( in_pane )); then
     # Orchestrator의 도구 실행 시간 제한을 피해 별도 Pane에서 돌린다.
     hcap herdr pane split --current --direction down --cwd "$ROOT" --no-focus
     (( RC == 0 )) || die "herdr pane split 실패: $OUT"
     t="$(jfield "$OUT" pane_id)"
-    # Milestone 승인 대기에 도달하면 Pane을 스스로 닫는다. 보류·시간 상한·실패면 사람이 볼 수 있게 남긴다.
-    herdr pane run "$t" "$(printf '%q ' bash "$HARNESS_BIN" -C "$ROOT" run "$m" --max-minutes "$max_min" --poll "$poll")&& grep -q ' milestone_ready\$' $(printf '%q' "$ROOT/.harness/runtime/run-$m.result") && herdr pane close $(printf '%q' "$t")" >/dev/null ||
+    [[ -n "$t" ]] || die "pane_id를 읽지 못했습니다: $OUT"
+    # run이 끝나면 결과와 상관없이 Pane을 닫는다(결과·보류 사유는 로그와 status에 남는다).
+    # 오류·중단으로 끝났을 때(종료 코드가 0이 아님)만 사람이 볼 수 있게 남긴다.
+    if ! herdr pane run "$t" "$(printf '%q ' bash "$HARNESS_BIN" -C "$ROOT" run "$m" --max-minutes "$max_min" --poll "$poll")&& herdr pane close $(printf '%q' "$t")" >/dev/null; then
+      herdr pane close "$t" >/dev/null 2>&1 || true
       die "Pane $t에서 run을 시작하지 못했습니다."
-    info "자동 진행을 Pane $t에서 시작했습니다. 확인: status · 로그: .harness/runtime/run-$m.log"
+    fi
+    info "자동 진행을 Pane $t에서 시작했습니다. 끝나면 Pane은 스스로 닫힙니다(오류로 끝나면 남음). 확인: status · 로그: .harness/runtime/run-$m.log"
     return 0
   fi
 
   mkdir -p "$ROOT/.harness/runtime"
-  lock="$ROOT/.harness/runtime/run-$m.lock"
   if ! mkdir "$lock" 2>/dev/null; then
-    if kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev/null; then die "$m 자동 진행이 이미 실행 중입니다 (pid $(cat "$lock/pid"))."; fi
+    run_lock_check "$lock" "$m"   # 그 사이 다른 run이 잡았으면 거절, 죽은 run의 잠금이면 회수
     rm -rf -- "$lock"; mkdir "$lock"
   fi
   printf '%s\n' "$$" >"$lock/pid"
-  trap 'rm -rf -- "'"$lock"'"; rm -f -- ${TMP_FILES[@]+"${TMP_FILES[@]}"}' EXIT
   RUN_LOG="$ROOT/.harness/runtime/run-$m.log"
-  deadline=$(( $(date +%s) + max_min * 60 ))
+  trap "run_exit \$? $(printf '%q %q' "$m" "$lock")" EXIT
+  trap 'run_stop 130' INT; trap 'run_stop 143' TERM; trap 'run_stop 129' HUP; trap 'run_stop 141' PIPE
+  # 결과가 나기 전에는 running. 강제 종료(SIGKILL·WSL 종료)로 이 값이 남으면 status가 중단으로 보인다.
+  printf '%s running\n' "$(now)" >"$ROOT/.harness/runtime/run-$m.result"
+  started=$(date +%s); deadline=$(( started + max_min * 60 ))
+  beat="${HARNESS_RUN_BEAT:-600}"; [[ "$beat" =~ ^[0-9]+$ ]] && beat=$((10#$beat)) || beat=600   # 화면 요약 간격(초)
   run_log "run $m 시작 (Task ${#tasks[@]}개, 상한 ${max_min}분)"
 
   while :; do
-    progressed=0; running=0; waits=()
+    progressed=0; waits=(); busy=(); wids=(); holds=()
     for t in "${tasks[@]}"; do
-      [[ -z "${held[$t]:-}" ]] || continue
+      [[ -z "${held[$t]:-}" ]] || { holds+=("$t"); continue; }
       step_task "$t"
       (( STEP_PROGRESS == 0 )) || progressed=1
-      (( STEP_RUNNING == 0 )) || running=$((running + 1))
-      [[ -z "$STEP_WAIT" ]] || waits+=("$STEP_WAIT")
-      [[ -z "$STEP_STOP" ]] || held[$t]="$STEP_STOP"
+      (( STEP_RUNNING == 0 )) || busy+=("$t")
+      [[ -z "$STEP_WAIT" ]] || { waits+=("$STEP_WAIT"); wids+=("$t"); }
+      [[ -z "$STEP_STOP" ]] || { held[$t]="$STEP_STOP"; holds+=("$t"); }
     done
     result=milestone_ready
     for t in "${tasks[@]}"; do
@@ -363,15 +443,19 @@ cmd_run() {
     done
     [[ -z "$result" ]] || break
     if (( $(date +%s) >= deadline )); then result=time_limit; break; fi
-    if (( progressed == 0 && running == 0 )); then
+    if (( progressed == 0 && ${#busy[@]} == 0 )); then
       if (( ${#held[@]} > 0 )); then result=user_needed; else result=stuck; fi
       break
     fi
-    (( progressed )) || nap "$poll"
+    if (( ! progressed )); then
+      (( $(date +%s) - RUN_SHOWN < beat )) || run_beat "$started" "${busy[*]}" "${wids[*]}" "${holds[*]}"
+      run_nap "$poll"
+    fi
   done
 
-  run_log "run $m 종료: $result"
-  {
+  # 기록(종료 줄·요약·결과)을 먼저 끝내고 화면에 낸다. 화면이 끊겨도 결과는 이미 남아 있다.
+  endl="$(date +%T) run $m 종료: $result"
+  summary="$(
     printf '\n## %s 자동 진행 결과: %s\n\n' "$m" "$result"
     for t in "${tasks[@]}"; do
       printf -- '- %s: %s%s\n' "$t" "$(yget "$ROOT/.harness/tasks/$t.yaml" status)" "${held[$t]:+ — ${held[$t]}}"
@@ -383,7 +467,9 @@ cmd_run() {
       time_limit) printf '\n다음: 진행 중인 Agent는 그대로 둔다. run %s를 다시 실행하면 이어서 진행한다.\n' "$m" ;;
       stuck) printf '\n다음: 진행할 수 있는 Task가 없습니다. status로 원인을 확인한다.\n' ;;
     esac
-  } | tee -a "$RUN_LOG"
+  )"
+  printf '%s\n%s\n' "$endl" "$summary" >>"$RUN_LOG"
   printf '%s %s\n' "$(now)" "$result" >"$ROOT/.harness/runtime/run-$m.result"
-  printf 'run_result=%s\n' "$result"
+  RUN_DONE=1
+  printf '%s\n%s\nrun_result=%s\n' "$endl" "$summary" "$result" 2>/dev/null
 }

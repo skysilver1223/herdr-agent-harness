@@ -19,6 +19,8 @@ description: 승인된 Milestone을 harness.sh run으로 자동 진행하고, �
 
 ## 자동 진행
 - `H run <milestone> --in-pane`으로 별도 Pane에서 시작한다(도구 시간 제한 회피). 직접 돌릴 때는 `H run <milestone> --max-minutes 8`.
+  - 같은 Milestone의 run이 이미 돌고 있으면 거절된다. 새로 띄우지 말고 그 run의 로그를 본다.
+  - Pane은 run이 끝나면 결과와 상관없이 스스로 닫힌다. 오류·중단으로 끝났을 때만 남는다.
 - run이 하는 일:
   1. 착수: 동시 5개, 의존·범위 충돌 검사
   2. Worker dispatch → 관측 → 제출(Harness가 AC 실행·증빙)
@@ -26,7 +28,11 @@ description: 승인된 Milestone을 harness.sh run으로 자동 진행하고, �
   4. 다른 Provider의 Reviewer dispatch → 판정
   5. 통합(작업 공간 → 본 브랜치)
   6. 승인 대기
-- 진행 확인은 `H status`(Milestone 표의 "자동 진행" 열)와 `.harness/runtime/run-<milestone>.log`로 한다. 끝나면 결과(`run_result=`)를 확인한다.
+- 진행 확인은 `H status`(Milestone 표의 "자동 진행" 열)와 `.harness/runtime/run-<milestone>.log`로 한다.
+  - 로그에는 바뀐 것만 한 줄씩 남는다. 같은 Task의 같은 결과(착수 대기 사유, 실행 중 관측)는 되풀이하지 않는다.
+  - 끝나지 않는 명령(`tail -F` 등)을 그대로 도구 호출로 돌리지 않는다(도구 시간 제한에 걸린다). 백그라운드 감시 기능이 있으면 그것으로 새 줄만 받고, 없으면 필요할 때 `tail -n 20 <로그>`로 끝부분만 본다. `H status`를 짧은 간격으로 되풀이해 부르지 않는다.
+  - Pane 화면의 "진행 중 (N분) — 실행 중: …" 요약 줄은 사람용이라 로그에는 없다.
+- 끝나면 로그 끝의 결과 요약(`## <milestone> 자동 진행 결과: <결과>`, Task별 상태·보류 사유)을 확인한다. 직접 돌렸으면 출력의 `run_result=`.
 
 | run 결과 | 할 일 |
 |---|---|
@@ -34,6 +40,7 @@ description: 승인된 Milestone을 harness.sh run으로 자동 진행하고, �
 | `user_needed` | 보류된 Task의 사유를 사용자와 해결한 뒤 `H run`을 다시 실행 |
 | `time_limit` | 그대로 `H run` 재실행 (진행 중 Agent는 유지된다) |
 | `stuck` | `H status`·`H validate`로 원인을 찾아 보고 |
+| `error` | run이 오류·중단으로 끝났다(로그 끝 "비정상 종료", 강제 종료면 그 줄도 없다). 로그 끝 줄과 남은 Pane(시작할 때 알려 준 Pane)의 오류를 사용자에게 보고하고, 확인이 끝나면 그 Pane을 닫는다(`herdr pane close <pane>`). 원인을 해결한 뒤 `H run` |
 
 ### 보류 사유별 처리
 - **Worker blocked / BLOCKED 보고**: Pane이나 보고서로 질문을 확인해 사용자에게 묻는다. 답을 파일에 적어 `H close T worker` 후 `H dispatch T worker --extra-prompt <파일>`로 다시 띄운다. 그 뒤 `H run`.

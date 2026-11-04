@@ -84,14 +84,23 @@ cmd_status() {
   printf '\n## Milestone 진행\n\n| Milestone | Task | 완료 | 승인 대기 | 진행 중 | 계획 | 보류 | 계획 승인 | 자동 진행 |\n|---|---|---|---|---|---|---|---|---|\n'
   for m in $(printf '%s\n' "${!ms_total[@]}" | sort); do
     lock="$ROOT/.harness/runtime/run-$m.lock"; res="-"
-    if [[ -d "$lock" ]] && kill -0 "$(cat "$lock/pid" 2>/dev/null || echo 0)" 2>/dev/null; then res="실행 중"
-    elif [[ -f "$ROOT/.harness/runtime/run-$m.result" ]]; then res="$(cut -d' ' -f2 "$ROOT/.harness/runtime/run-$m.result")"; fi
+    case "$(run_lock_state "$lock")" in   # run이 거절할 때와 같은 기준
+      live:*) res="실행 중" ;;
+      nopid) res="잠금만 있음(pid 없음)" ;;
+      *)
+        if [[ -f "$ROOT/.harness/runtime/run-$m.result" ]]; then
+          res="$(cut -d' ' -f2 "$ROOT/.harness/runtime/run-$m.result")"
+          [[ "$res" != running ]] || res=error   # 도는 run이 없는데 running — 결과 없이 강제 종료됐다(SIGKILL·WSL 종료)
+        fi ;;
+    esac
     printf '| %s | %s | %s | %s | %s | %s | %s | %s | %s |\n' "$m" "${ms_total[$m]}" "${ms_done[$m]:-0}" "${ms_wait[$m]:-0}" \
       "${ms_run[$m]:-0}" "${ms_draft[$m]:-0}" "${ms_hold[$m]:-0}" "$([[ -f "$(plan_file "$m")" ]] && echo yes || echo no)" "$res"
     (( ${ms_draft[$m]:-0} == 0 )) || pending+="- $m: 계획 승인 필요 (draft ${ms_draft[$m]}개) → approve-plan $m --confirm-user-approval"$'\n'
     (( ${ms_wait[$m]:-0} + ${ms_done[$m]:-0} != ${ms_total[$m]} || ${ms_wait[$m]:-0} == 0 )) ||
       pending+="- $m: 모든 Task가 검토·통합을 통과했습니다 → 결과 확인 후 approve $m --confirm-user-approval$(weak_reviews "$m")"$'\n'
     [[ "$res" != user_needed ]] || pending+="- $m: 자동 진행이 사용자 판단을 기다립니다 (.harness/runtime/run-$m.log)"$'\n'
+    [[ "$res" != "잠금만 있음(pid 없음)" ]] || pending+="- $m: 자동 진행 잠금에 pid가 없습니다 — 막 시작하는 run이 아니면 .harness/runtime/run-$m.lock 폴더를 지운 뒤 run을 다시 실행"$'\n'
+    [[ "$res" != error ]] || pending+="- $m: 자동 진행이 오류·중단으로 끝났습니다 — .harness/runtime/run-$m.log 끝(과 --in-pane이면 남은 Pane)을 확인하고 원인을 해결한 뒤 run을 다시 실행"$'\n'
   done
 
   printf '\n## Task\n\n| Task | Milestone | 제목 | 상태 | Worker (등급) | Reviewer | 검토 수준 | 최신 Attempt | 최신 Review |\n|---|---|---|---|---|---|---|---|---|\n%s' "$rows"

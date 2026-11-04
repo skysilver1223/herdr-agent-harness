@@ -213,7 +213,8 @@ mg_check_open() {  # FILE ID
   local -a notes=()
   tmp="$(mktemp "${TMPDIR:-/tmp}/harness-migrate.XXXXXX")"; TMP_FILES+=("$tmp")
   if ! out="$(mg_convert "$f" "$tmp" 2>&1)"; then mg_block "$id: $out"; return 0; fi
-  if grep -qE '^(write_scope|dependencies):[[:space:]]*(#.*)?$' "$f"; then notes+=("목록 형식 변환"); fi
+  # 바이트로 본다: grep 3.4~3.7(Ubuntu 22.04)은 UTF-8에서 '.'이 일부 한글(U+D400~U+D7FF)을 맞히지 못해 한글 주석 줄을 놓친다.
+  if LC_ALL=C grep -qE '^(write_scope|dependencies):[[:space:]]*(#.*)?$' "$f"; then notes+=("목록 형식 변환"); fi
   [[ -n "${MG_MS[$id]}" ]] || mg_block "$id: milestone_id가 없습니다 (v2 Task는 Milestone에 속해야 한다)"
   for k in worker_tier reviewer_tier worker_effort reviewer_effort worker_model reviewer_model write_scope dependencies intent; do
     if ! v="$(yget "$tmp" "$k" 2>&1)"; then mg_block "$id: $k — ${v##*오류: }"; continue; fi
@@ -791,9 +792,13 @@ mg_preflight_repo() {
 # 이 프로젝트 폴더에서 돌고 있는 다른 프로세스(감시 스크립트·에이전트·Claude 예약 작업)는 이전 중에 파일을 바꿀 수 있다.
 # 이 명령과 그 조상(실행한 터미널)·자손은 뺀다. 판단은 사용자에게 맡기고 알리기만 한다.
 mg_activity() {
-  local d pid c k v cmd list="" n=0 lp
+  local d pid c k v cmd list="" n=0 lp o0 o1 o2 i0 i1
   local -A anc=()
   [[ -r /proc/self/status ]] || return 0
+  # 이 명령의 출력을 바로 받거나 입력을 바로 주는 파이프 프로세스(`migrate … | tee 로그`의 tee 등)는 이 명령의 일부라 세지 않는다.
+  # 한 단계 건너 이어진 것(`| cat | tee`의 tee)은 센다 — 경고일 뿐이다.
+  o0="$(readlink "/proc/$$/fd/0" 2>/dev/null || true)"; o1="$(readlink "/proc/$$/fd/1" 2>/dev/null || true)"
+  o2="$(readlink "/proc/$$/fd/2" 2>/dev/null || true)"
   pid=$$
   while [[ -n "$pid" && "$pid" != 0 && -z "${anc[$pid]:-}" ]]; do
     anc[$pid]=1; v=""
@@ -812,6 +817,8 @@ mg_activity() {
       v="$c"
     done
     [[ "$v" != "$$" ]] || continue
+    i0="$(readlink "$d/fd/0" 2>/dev/null || true)"; i1="$(readlink "$d/fd/1" 2>/dev/null || true)"
+    if [[ "$i0" == pipe:* && ( "$i0" == "$o1" || "$i0" == "$o2" ) ]] || [[ "$i1" == pipe:* && "$i1" == "$o0" ]]; then continue; fi
     n=$((n + 1))
     if (( n <= 5 )); then cmd="$(tr '\0' ' ' <"$d/cmdline" 2>/dev/null | cut -c1-60)" || cmd=""; list+="$pid(${cmd% }) · "; fi
   done

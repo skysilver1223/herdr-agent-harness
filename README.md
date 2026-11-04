@@ -129,7 +129,7 @@ harness.sh init DIR --goal "..." --worker claude --reviewer claude --review-leve
 | `status` | Milestone 진행, Task 표, 에이전트 대조(DRIFT/ORPHAN), 사용자 판단 대기, BACKLOG 상위, 최근 완료, 지표 |
 | `metrics` | 에이전트·등급별 시도·AC 통과·첫 시도 통과, Reviewer별 승인·반려 (진행 중 / 전체) |
 | `validate` | 읽기 전용 일괄 검사 |
-| `run <m> [--in-pane] [--max-minutes N]` | 사람 결정이 필요할 때까지 자동 진행. 한 Task가 막혀도 나머지는 계속 진행합니다 |
+| `run <m> [--in-pane] [--max-minutes N] [--poll SEC]` | 사람 결정이 필요할 때까지 자동 진행. 한 Task가 막혀도 나머지는 계속 진행합니다 ([아래](#자동-진행-run)) |
 | `approve-plan <m>` / `approve <m>` / `reject <task> --reason ...` | 사용자 결정 기록 (`--confirm-user-approval` 필수) |
 | `prune <m>` | 보관함을 요약만 남기고 정리 (원본은 git 태그 `<m>-approved`) |
 | `verify <task>` / `verify --milestone <m>` / `verify --legacy` | AC 명령을 지금 코드에서 다시 실행해 기록 (상태는 바꾸지 않음). 통과 0, 실패 1, 재검증할 수 없음(진행 중·command AC 없음) 2 |
@@ -143,6 +143,25 @@ harness.sh init DIR --goal "..." --worker claude --reviewer claude --review-leve
 | `migrate` | v1 프로젝트를 v2로 이전 (저장소의 harness.sh, 아래) |
 | `install [--replace-v1]` | 전역 명령 `herdr-harness` 설치 (저장소의 harness.sh, 아래). 탭 자동완성은 `~/.bashrc` 한 줄 |
 | `doctor` `start` `help` | 점검, Herdr 세션 시작, 도움말 |
+
+### 자동 진행 (run)
+
+- `--in-pane`은 아래쪽에 Pane을 나눠 그 안에서 돌립니다. Orchestrator 도구의 실행 시간 제한을 피하기 위해서입니다.
+  - run이 끝나면 결과와 상관없이 그 Pane을 닫습니다. 결과와 보류 사유는 로그와 `status`에 남습니다.
+  - 오류·중단으로 끝났을 때만 Pane을 남겨 마지막 오류를 볼 수 있게 합니다.
+  - 같은 Milestone의 run이 이미 돌고 있으면 Pane을 만들기 전에 거절합니다.
+- 진행 기록(`.harness/runtime/run-<m>.log`)에는 바뀐 것만 한 줄씩 남깁니다. 같은 Task의 직전 줄과 같은 줄(착수를 기다리는 같은 사유, 실행 중인 에이전트의 관측)은 다시 쓰지 않습니다.
+- 화면에 10분 동안 새 줄이 없으면 화면에만 요약 한 줄(실행 중·착수 대기·보류 Task)을 보여 줍니다. 로그 파일에는 쓰지 않으므로, 로그를 따라 읽는 Orchestrator를 깨우지 않습니다.
+- 정상으로 끝나면 결과를 출력의 `run_result=`, 로그 끝 요약, `status`의 "자동 진행" 열로 확인합니다.
+- 오류·중단(신호, 출력 끊김)으로 끝나면 로그 끝에 "비정상 종료" 줄을 남기고 결과를 `error`로 기록합니다. 강제 종료(SIGKILL·WSL 종료)처럼 기록할 틈이 없었던 경우도 `status`에는 `error`로 보입니다.
+
+| 결과 | 뜻 |
+|---|---|
+| `milestone_ready` | 모든 Task가 승인 대기에 도달 — 사용자 완료 승인 차례 |
+| `user_needed` | 보류된 Task가 있어 사용자 판단 필요. 보류 사유는 로그 끝 요약에 있습니다 |
+| `time_limit` | 시간 상한(`--max-minutes`, 기본 `limits.run_max_minutes` 240분) 도달. 다시 실행하면 이어서 진행합니다 (도는 에이전트는 그대로) |
+| `stuck` | 진행할 수 있는 Task가 없음 |
+| `error` | 오류·중단으로 끝남. 로그 끝 줄과, `--in-pane`이면 남은 Pane의 오류를 확인합니다 |
 
 ## 전역 명령과 자동완성 (선택)
 
@@ -288,7 +307,12 @@ test.sh             자체 테스트 (가짜 herdr·ssh, 임시 폴더에서 실
 다음을 가짜 herdr와 ssh로 끝까지 검사합니다.
 - 생성 → 계획 승인·계약 고정 → 작업 공간 분리
 - 증빙·교차 검토·통합
-- 자동 진행(기동 실패 → 자동 교체 포함)
+- 자동 진행 (아래 항목을 모두 확인):
+  - 기동 실패 → 자동 교체
+  - 로그에 같은 Task의 같은 줄을 되풀이하지 않음, 기다리는 동안 요약 줄은 화면에만
+  - 별도 Pane: 정상으로 끝나면 결과(승인 대기·사용자 판단 대기)와 상관없이 닫힘, 오류로 끝나면 남음, 같은 Milestone의 run이 돌고 있으면 Pane을 만들기 전에 거절
+  - 도는 중에 중단(SIGTERM, 기다리는 중에도 곧바로)·출력 파이프 끊김(141)이면 로그·결과 파일·`status`에 비정상 종료를 남기고 잠금을 지움, 강제 종료(SIGKILL) 뒤에도 `status`가 알림
+  - 사용 불가로 표시한 Provider를 교체한 뒤 다시 착수한 줄도 로그에 남김
 - Milestone 승인·보관·정리
 - 병렬 상한·범위 충돌·premium 승인·재작업 상한
 - 원격 모드(마운트 옵션·허용 목록 포함, 가짜 sshfs)
@@ -305,7 +329,7 @@ test.sh             자체 테스트 (가짜 herdr·ssh, 임시 폴더에서 실
   - 중단: Ctrl-C(종료 코드 130), 출력 파이프 끊김(141), 맨 위 셸만 강제 종료된 뒤 남은 `mv`가 끝나기 전의 `--rollback` 거부(잠금), 줄바꿈 없이 끝난 기록 줄
   - 여러 묶음으로 나눠 옮기기, 깊은 빈 폴더 정리와 되돌릴 때 다시 만들기, Git 밖 항목 목록(없거나 바뀌면 `--undo` 거부)
   - runtime의 v1 파일과 사용자 파일 구분, 참조 검사가 실패하면 차단, 저장소 상태로 막히면 계획을 건너뜀
-  - 경고: AC의 상위 폴더 상대경로, 프로젝트 밖 write_scope, 링크가 아닌 Skill 폴더, 프로젝트 폴더에서 도는 프로세스·Claude 예약 작업
+  - 경고: AC의 상위 폴더 상대경로, 프로젝트 밖 write_scope, 링크가 아닌 Skill 폴더, 프로젝트 폴더에서 도는 프로세스(출력을 바로 받는 `| tee`는 제외)·Claude 예약 작업
   - 내용을 바꾸는 commit hook, `.gitignore` 규칙, 링크인 진입 문서, 사용자 git 설정
   - 옮긴 파일의 해시 대조와 목록 독립 재대조
   - 마운트·작업 공간 폴더에 들어가지 않음
@@ -344,7 +368,7 @@ v1(`~/.local/share/herdr-agent-harness`, `herdr-harness` 명령)으로 만든 �
   - AC에 상위 폴더 상대경로(`cd ../repo`)가 있는 열린 Task — v2는 AC를 Task 작업 공간(`.harness/worktrees/T`)에서 실행하므로 가리키는 곳이 달라집니다. 절대경로로 바꾸거나 `isolation.worktree: false`로 둡니다.
   - 프로젝트 밖을 가리키는 write_scope — v2의 작업 공간 격리·통합은 이 저장소에만 적용됩니다.
   - 링크가 아닌 `.claude/skills/<harness-*>` 폴더 — v2 Skill 대신 옛 Skill이 읽힙니다.
-  - 프로젝트 폴더에서 도는 다른 프로세스와 Claude 예약 작업(`.claude/scheduled_tasks.lock`) — 적용 중에 파일을 바꿀 수 있습니다.
+  - 프로젝트 폴더에서 도는 다른 프로세스와 Claude 예약 작업(`.claude/scheduled_tasks.lock`) — 적용 중에 파일을 바꿀 수 있습니다. `migrate … | tee 로그`의 tee처럼 이 명령의 출력을 바로 받는(또는 입력을 바로 주는) 프로세스는 세지 않습니다.
   - runtime의 v1 시절 스크립트(`herdr-harness`를 부르는 것) — v2에서는 명령 형식이 달라 실패합니다.
 - **되돌리기**: 시작 commit에 태그 `harness-v1-final`을 달고, 새 브랜치 `harness-v2-migration`에 commit 하나로 남깁니다.
   - 도중에 실패하면 작업 기록을 거꾸로 되짚어 시작 상태로 되돌립니다. 이때 이전이 손댄 경로만 되돌리므로, 저장소의 다른 파일에서 진행 중이던 수정은 그대로 남습니다.

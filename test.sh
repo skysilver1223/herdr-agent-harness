@@ -28,13 +28,25 @@ expect_fail() {
 }
 check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else ng "$name"; fi; }
 has() { [[ "$LAST" == *"$1"* ]]; }
+# run 로그에서 같은 Task의 같은 줄이 이어지면 실패한다(run을 새로 시작한 줄부터 다시 센다).
+# 자동 교체 줄은 그 Task의 직전 줄을 지운다 — run도 교체 뒤 다시 착수한 줄을 새로 남긴다.
+run_log_clean() {
+  awk '/ run [^ ]+ 시작 /{ split("", last) }
+    { line = $0; sub(/^[0-9:]+ +/, "", line); n = split(line, f, " ")
+      if (f[1] == "자동" && f[2] == "교체:") { delete last[f[3]]; next }
+      if (n >= 2 && f[2] ~ /^task-/) { if (last[f[2]] == line) bad = 1; last[f[2]] = line } }
+    END { exit bad }' "$1"
+}
 
 # --- 가짜 herdr ---------------------------------------------------------------
 FAKE="$WORK/fake"; mkdir -p "$FAKE/bin" "$FAKE/panes" "$FAKE/agents"; echo 0 >"$FAKE/count"
 cat >"$FAKE/bin/herdr" <<'EOF'
 #!/usr/bin/env bash
 F="$FAKE_DIR"
-json_agent() { . "$F/agents/$1"; printf '{"result":{"agent":{"name":"%s","pane_id":"%s","agent_status":"%s","revision":%s,"state_change_seq":%s}}}\n' "$1" "$pane" "$status" "$rev" "$seq"; }
+# FAKE_BUSY_GETS=N: 프롬프트를 받은 뒤 agent get N번 동안 working으로 보인다(실행 중 관측이 이어지는 경우).
+json_agent() { busy=0; . "$F/agents/$1"
+  if (( busy > 0 )); then sed -i "s/^busy=.*/busy=$((busy - 1))/" "$F/agents/$1"; status=working; fi
+  printf '{"result":{"agent":{"name":"%s","pane_id":"%s","agent_status":"%s","revision":%s,"state_change_seq":%s}}}\n' "$1" "$pane" "$status" "$rev" "$seq"; }
 case "$1 $2" in
   "pane split")
     n=$(( $(cat "$F/count") + 1 )); echo "$n" >"$F/count"; env=""
@@ -56,7 +68,7 @@ case "$1 $2" in
     if [[ -n "${FAKE_DROP_FIRST:-}" && ! -f "$F/dropped-$name" ]]; then touch "$F/dropped-$name"; echo agent_prompt_stalled; exit 1; fi
     if [[ -n "${FAKE_VANISH:-}" ]]; then rm -f "$F/agents/$name"; echo '{"result":{"status":"ok"}}'; exit 0; fi   # 에이전트가 곧바로 종료
     [[ "$text" == /status ]] || bash "$FAKE_HOOK" "$text"
-    . "$F/agents/$name"; printf 'status=%s\nrev=%s\nseq=%s\npane=%s\nkind=%s\n' "${FAKE_AFTER:-idle}" $((rev + 1)) $((seq + 1)) "$pane" "$kind" >"$F/agents/$name"
+    . "$F/agents/$name"; printf 'status=%s\nrev=%s\nseq=%s\npane=%s\nkind=%s\nbusy=%s\n' "${FAKE_AFTER:-idle}" $((rev + 1)) $((seq + 1)) "$pane" "$kind" "${FAKE_BUSY_GETS:-0}" >"$F/agents/$name"
     echo '{"result":{"status":"ok"}}' ;;
   "agent read") echo "${FAKE_READ:-작업 완료}" ;;
   "agent wait"|"agent list") echo '{"result":{"agents":[]}}' ;;
@@ -356,9 +368,102 @@ check "자동 인계 문서" grep -q '^- 자동 교체: yes' "$P/.harness/handov
 check "Worker가 예비 Provider로 교체" grep -q "^primary_worker: claude" "$P/.harness/tasks/task-003.yaml"
 [[ "$(cat "$FAKE"/agents/hh-task-005-*-w1.args)" == *"--model gpt-test-premium"* ]] && ok "승인된 premium 모델 사용" || ng "premium 모델 인수"
 check "task-004는 충돌 해소 뒤 진행" test "$(st task-004)" = awaiting_approval
+check "run 로그에 같은 Task의 같은 줄이 이어지지 않음 (바뀐 것만 남김)" run_log_clean "$P/.harness/runtime/run-milestone-002.log"
 expect_ok "run --in-pane" H run milestone-002 --in-pane
-check "별도 Pane은 Milestone 승인 대기에서만 스스로 닫힘" grep -q "milestone_ready.*herdr pane close" "$FAKE/pane-run"
+check "별도 Pane은 run이 끝나면 결과와 상관없이 닫힘 (승인 대기 조건 없음)" bash -c "grep -q '&& herdr pane close p_[0-9]*\$' '$FAKE/pane-run' && ! grep -q milestone_ready '$FAKE/pane-run'"
 check "임시 파일이 남지 않음" bash -c "test -z \"\$(find '$P' -name '.harness-tmp.*')\""
+
+echo "== 5-2. 자동 진행 로그 · 화면 요약 · 별도 Pane 정리 =="
+P5="$WORK/runlog"
+expect_ok "init (자동 진행 견본)" R init "$P5" --goal "run log"
+P_SAVE="$P"; P="$P5"
+write_task task-051 milestone-051 a.txt "test -f a.txt"
+write_task task-052 milestone-051 b.txt "test -f b.txt" "dependencies: [task-051]"
+setp max_parallel_workers 20   # 아래 중단 시나리오들이 Task를 active로 남겨도 뒤 시나리오가 동시 상한에 걸리지 않게
+sed -i 's/^- 상태: draft/- 상태: approved/' "$P/.harness/SPEC.md"; commit_all "runlog tasks"
+expect_ok "milestone-051 계획 승인" H approve-plan milestone-051 --confirm-user-approval
+L="$P/.harness/runtime/run-milestone-051.log"
+HARNESS_RUN_BEAT=0 FAKE_BUSY_GETS=4 expect_ok "run (앞 Task의 Worker를 여러 번 관측하는 동안 뒤 Task는 착수 대기)" H run milestone-051 --max-minutes 2 --poll 1
+has "run_result=milestone_ready" && ok "끝까지 진행" || ng "run 결과" "$LAST"
+check "같은 착수 대기 사유는 한 번만 남김" test "$(grep -c 'transition task-052 active → 실패' "$L")" -eq 1
+check "실행 중 관측은 dispatch마다 한 번만 남김" test "$(grep -c 'observe task-051 worker → ok' "$L")" -eq 1
+check "run 로그에 같은 Task의 같은 줄이 이어지지 않음" run_log_clean "$L"
+has "진행 중 (0분) — 실행 중: task-051 · 착수 대기: task-052" && ok "기다리는 동안 화면에 요약 줄" || ng "화면 요약 줄" "$LAST"
+check "요약 줄은 로그 파일에 쓰지 않음" bash -c "! grep -q '진행 중 (' '$L'"
+expect_ok "run --in-pane (milestone-051)" H run milestone-051 --in-pane
+CMD51="$(cat "$FAKE/pane-run")"; PANE="${CMD51##*herdr pane close }"
+check "Pane 명령에 Milestone과 닫기 (결과 조건 없음)" bash -c '[[ "$1" == *" run milestone-051 "*"&& herdr pane close "* && "$1" != *milestone_ready* ]]' _ "$CMD51"
+expect_ok "Pane에서 run 실행 (승인 대기로 끝남)" bash -c "$CMD51"
+check "승인 대기로 끝나면 Pane을 닫음" test ! -e "$FAKE/panes/$PANE"
+mkdir "$P/.harness/runtime/run-milestone-051.lock"; echo "$$" >"$P/.harness/runtime/run-milestone-051.lock/pid"
+N0="$(cat "$FAKE/count")"
+expect_fail "같은 Milestone의 run이 돌고 있으면 Pane을 만들기 전에 거절" "이미 실행 중" H run milestone-051 --in-pane
+check "거절할 때 Pane을 만들지 않음" test "$(cat "$FAKE/count")" = "$N0"
+touch "$FAKE/panes/$PANE"; cp "$L" "$WORK/runlog.before"; cp "$P/.harness/runtime/run-milestone-051.result" "$WORK/runres.before"
+expect_fail "그 사이 Pane에서 시작한 run도 거절 (오류로 끝남)" "이미 실행 중" bash -c "$CMD51"
+check "오류로 끝난 Pane은 남김" test -e "$FAKE/panes/$PANE"
+check "거절된 run은 돌던 run의 로그·결과를 건드리지 않음" bash -c "cmp -s '$L' '$WORK/runlog.before' && cmp -s '$P/.harness/runtime/run-milestone-051.result' '$WORK/runres.before'"
+rm -f "$FAKE/panes/$PANE" "$P/.harness/runtime/run-milestone-051.lock/pid"
+expect_fail "pid 없는 잠금(막 시작하는 run일 수 있음)은 거절하고 정리 방법을 알림" "pid가 없습니다" H run milestone-051 --in-pane
+check "그때도 Pane을 만들지 않음" test "$(cat "$FAKE/count")" = "$N0"
+expect_ok "status (pid 없는 잠금)" H status
+has "| 잠금만 있음(pid 없음) |" && has "milestone-051: 자동 진행 잠금에 pid가 없습니다" && ok "status도 run과 같은 기준으로 pid 없는 잠금을 알림" || ng "pid 없는 잠금 status" "$LAST"
+rmdir "$P/.harness/runtime/run-milestone-051.lock"
+write_task task-053 milestone-052 c.txt "test -f c.txt"
+commit_all "m52"
+expect_ok "milestone-052 계획 승인" H approve-plan milestone-052 --confirm-user-approval
+write_task task-054 milestone-052 d.txt "test -f d.txt"; commit_all "m52 계획 밖 draft"
+expect_ok "run --in-pane (milestone-052)" H run milestone-052 --in-pane
+CMD52="$(cat "$FAKE/pane-run")"; PANE="${CMD52##*herdr pane close }"
+expect_ok "Pane에서 run 실행 (사용자 판단 대기로 끝남)" bash -c "$CMD52"
+has "run_result=user_needed" && ok "사용자 판단 대기" || ng "run 결과" "$LAST"
+check "사용자 판단 대기로 끝나도 Pane을 닫음 (결과는 로그·status에)" test ! -e "$FAKE/panes/$PANE"
+write_task task-055 milestone-053 e.txt "test -f e.txt"
+commit_all "m53"
+expect_ok "milestone-053 계획 승인" H approve-plan milestone-053 --confirm-user-approval
+L3="$P/.harness/runtime/run-milestone-053.log"
+# 실제로 기다리게 한다(HARNESS_NO_SLEEP 해제, poll 30초): 기다리는 중에 받은 중단 신호도 곧바로 처리해야 한다.
+( HARNESS_NO_SLEEP= FAKE_BUSY_GETS=100000 exec bash "$P/.harness/bin/harness.sh" -C "$P" run milestone-053 --max-minutes 2 --poll 30 >"$WORK/run-term.out" 2>&1 </dev/null ) & RPID=$!
+for _ in $(seq 600); do pgrep -x sleep -P "$RPID" >/dev/null && break; sleep 0.1; done   # run이 poll 대기(자기 sleep 자식)에 들어갈 때까지
+T0=$SECONDS; kill -TERM "$RPID" 2>/dev/null; RRC=0; wait "$RPID" || RRC=$?
+[[ "$RRC" == 143 ]] && (( SECONDS - T0 < 10 )) && ok "기다리는 중에 중단(SIGTERM)되면 곧바로 143으로 끝남" || ng "중단 종료" "rc=$RRC $((SECONDS - T0))초 $(tail -n 3 "$WORK/run-term.out")"
+check "비정상 종료를 로그에 남김 (로그를 따라 읽는 쪽이 알 수 있게)" grep -q 'run milestone-053 비정상 종료 (exit 143, 신호로 중단)' "$L3"
+check "터미널(Pane)에도 알림" grep -q '비정상 종료 (exit 143, 신호로 중단)' "$WORK/run-term.out"
+check "결과 파일에 error, 잠금은 지움" bash -c "grep -q ' error\$' '$P/.harness/runtime/run-milestone-053.result' && test ! -e '$P/.harness/runtime/run-milestone-053.lock'"
+expect_ok "status (오류로 끝난 run)" H status
+has "milestone-053: 자동 진행이 오류·중단으로 끝났습니다" && ok "status가 오류로 끝난 run을 알림" || ng "status 오류 알림" "$LAST"
+H close task-055 worker --force >/dev/null 2>&1
+write_task task-056 milestone-054 f.txt "test -f f.txt"
+commit_all "m54"
+expect_ok "milestone-054 계획 승인" H approve-plan milestone-054 --confirm-user-approval
+L4="$P/.harness/runtime/run-milestone-054.log"
+( HARNESS_RUN_BEAT=0 FAKE_BUSY_GETS=100000 bash "$P/.harness/bin/harness.sh" -C "$P" run milestone-054 --max-minutes 1 --poll 1 2>&1 </dev/null | head -n 1 >/dev/null; echo "${PIPESTATUS[0]}" >"$WORK/pipe.rc" )
+check "출력 파이프가 끊기면 141로 멈춤" test "$(cat "$WORK/pipe.rc")" = 141
+check "끊기기 전 줄과 비정상 종료는 로그에 남음" bash -c "grep -q 'run milestone-054 시작' '$L4' && grep -q 'run milestone-054 비정상 종료 (exit 141, 출력이 끊김)' '$L4'"
+check "출력이 끊겨도 결과 파일에 error, 잠금은 지움" bash -c "grep -q ' error\$' '$P/.harness/runtime/run-milestone-054.result' && test ! -e '$P/.harness/runtime/run-milestone-054.lock'"
+H close task-056 worker --force >/dev/null 2>&1
+( bash "$P/.harness/bin/harness.sh" -C "$P" run milestone-051 2>&1 </dev/null | head -n 1 >/dev/null )
+check "끝난 run은 마지막 출력이 끊겨도 결과를 그대로 기록 (종료 줄·요약·결과를 먼저 씀)" bash -c "grep -q ' milestone_ready\$' '$P/.harness/runtime/run-milestone-051.result' && tail -n 1 '$L' | grep -q '^다음: '"
+write_task task-057 milestone-055 g.txt "test -f g.txt"
+commit_all "m55"
+expect_ok "milestone-055 계획 승인" H approve-plan milestone-055 --confirm-user-approval
+( FAKE_BUSY_GETS=100000 exec bash "$P/.harness/bin/harness.sh" -C "$P" run milestone-055 --max-minutes 1 --poll 1 >/dev/null 2>&1 </dev/null ) & RPID=$!
+for _ in $(seq 300); do grep -q 'observe task-057 worker' "$P/.harness/runtime/run-milestone-055.log" 2>/dev/null && break; sleep 0.1; done
+kill -KILL "$RPID" 2>/dev/null; wait "$RPID" 2>/dev/null; sleep 0.5   # 하던 하위 명령이 끝나기를
+expect_ok "status (강제 종료된 run)" H status
+has "milestone-055: 자동 진행이 오류·중단으로 끝났습니다" && ok "강제 종료(SIGKILL)로 기록할 틈이 없어도 status가 알림" || ng "강제 종료 알림" "$LAST"
+H close task-057 worker --force >/dev/null 2>&1
+write_task task-058 milestone-056 h.txt "test -f h.txt"
+commit_all "m56"
+expect_ok "milestone-056 계획 승인" H approve-plan milestone-056 --confirm-user-approval
+H provider off codex --reason "회사 정책" >/dev/null
+expect_ok "run (사용 불가로 표시한 Worker Provider → 교체 → 다시 착수)" H run milestone-056 --max-minutes 2 --poll 1
+has "run_result=milestone_ready" && ok "교체 뒤 끝까지" || ng "run 결과" "$LAST"
+check "교체 뒤 다시 착수한 줄도 로그에 남김 (상태를 바꾼 교체가 직전 줄을 지움)" test "$(grep -c 'transition task-058 active → ok' "$P/.harness/runtime/run-milestone-056.log")" -eq 2
+check "교체가 섞인 run 로그도 같은 줄이 이어지지 않음" run_log_clean "$P/.harness/runtime/run-milestone-056.log"
+H provider on codex >/dev/null
+check "임시 파일이 남지 않음 (자동 진행 견본)" bash -c "test -z \"\$(find '$P' -name '.harness-tmp.*')\""
+P="$P_SAVE"
 
 echo "== 6. 상태 판정 단위 검사 =="
 N() { bash -c 'source "$1/lib/core.sh"; source "$1/lib/agents.sh"; shift; normalize "$@"' _ "$REPO" "$@" 2>/dev/null; }
@@ -566,7 +671,8 @@ check "재검증 기록과 상태 유지" bash -c "grep -q '^- 재검증 요약:
 expect_fail "형식적 명령(true)뿐인 Task는 재검증하지 않음" "실행해 확인하는 command AC가 없습니다" H verify task-004
 sed -i '/^- 검토 수준:/d' "$P/.harness/reviews/task-004-review-1.harness.md"
 expect_ok "2.0 리뷰(검토 수준 줄 없음)도 기록으로 계산해 Milestone 승인" H approve milestone-002 --confirm-user-approval
-check "요약에 계산된 검토 수준" grep -q '^| task-004 |.*| cross_provider |$' "$P/.harness/archive/milestone-002/SUMMARY.md"
+# 표 줄을 건너뛰는 .*는 바이트로 본다(LC_ALL=C): grep 3.4~3.7(Ubuntu 22.04)은 UTF-8에서 '.'이 일부 한글(U+D400~U+D7FF)을 맞히지 못한다.
+check "요약에 계산된 검토 수준" env LC_ALL=C grep -q '^| task-004 |.*| cross_provider |$' "$P/.harness/archive/milestone-002/SUMMARY.md"
 check "재검증 기록도 Milestone과 함께 보관" bash -c "test -f '$P/.harness/archive/milestone-002/verifications/task-003-verify-1.md' && test ! -e '$P/.harness/verifications/task-003-verify-1.md'"
 check "ID가 더 긴 다른 Task(task-003-1)의 기록은 함께 보관하지 않음" bash -c "test -f '$P/.harness/intents/task-003-1-intent.md' && test -f '$P/.harness/decisions/task-003-1-note.md' && test -f '$P/.harness/archive/milestone-002/intents/task-003-intent.md'"
 rm -f "$P/.harness/tasks/task-003-1.yaml" "$P/.harness/intents/task-003-1-intent.md" "$P/.harness/decisions/task-003-1-note.md"; commit_all "task-003-1 정리"
@@ -896,7 +1002,7 @@ check "v1이 넣던 기본 인수(claude acceptEdits)는 옮기지 않음 → v2
 check "검토 수준 결정 기록 (사용자 사유)" grep -q '^회사 정책: claude만$' "$V1/.harness/decisions/review-level-1.md"
 B="$V1/.harness/archive/v1-milestone-001"
 check "완료·완료 인정 Task 보관" bash -c "ls '$B/tasks' | tr '\n' ' ' | grep -qx 'task-001.yaml task-002.yaml task-003.yaml task-004.yaml '"
-check "보관 요약에 증빙 등급·완료 인정" bash -c "grep -q '^| task-001 |.*| v1 완료 |.*| partial |' '$B/SUMMARY.md' && grep -q '^| task-004 |.*| 사용자 완료 인정 (이전 때) |.*| partial |' '$B/SUMMARY.md' && grep -q 'D-9: 사용자 완료 인정' '$B/SUMMARY.md'"
+check "보관 요약에 증빙 등급·완료 인정" bash -c "LC_ALL=C grep -q '^| task-001 |.*| v1 완료 |.*| partial |' '$B/SUMMARY.md' && LC_ALL=C grep -q '^| task-004 |.*| 사용자 완료 인정 (이전 때) |.*| partial |' '$B/SUMMARY.md' && grep -q 'D-9: 사용자 완료 인정' '$B/SUMMARY.md'"   # .*가 한글 셀을 건너뛴다 → 바이트로 (grep 3.7)
 check "완료 Task 기록 묶음 (시도·추가 지시·증빙)" bash -c "test -f '$B/attempts/task-001-attempt-2.md' && test -f '$B/intents/task-004-extra-prompt.md' && test -f '$B/evidence/task-001-attempt-2-checks.yaml'"
 check "남는 파일이 가리키는 완료 Task 기록은 원래 자리에 (참조 유지)" bash -c "test -f '$V1/.harness/decisions/task-001-approval.md' && test -f '$V1/.harness/reviews/task-001-review-1.md' && test ! -e '$B/reviews/task-001-review-1.md' && grep -q '원래 자리에 둔 기록 (다른 파일이 가리킴): .harness/reviews/task-001-review-1.md' '$B/SUMMARY.md'"
 check "v2와 부딪히는 기록은 옮기고 끊기는 참조로 보고" bash -c "test -f '$V1/.harness/archive/v1/attempts/task-005-attempt-1.md' && grep -q '^- .harness/attempts/task-005-attempt-1.md → .harness/archive/v1/attempts/task-005-attempt-1.md (가리키는 파일: docs/notes.md)' '$V1/.harness/archive/v1/MIGRATION.md' && grep -q '^- .harness/STATE.md → .harness/archive/v1/STATE.md' '$V1/.harness/archive/v1/MIGRATION.md'"
@@ -1032,6 +1138,8 @@ has "AC에 상위 폴더 상대경로(../)가 있는 열린 Task 1개(task-w1)" 
 has "write_scope가 프로젝트 밖을 가리키는 열린 Task 1개(task-w1)" && ok "경고: 프로젝트 밖 write_scope" || ng "프로젝트 밖 write_scope 경고" "$LAST"
 has ".claude/skills/harness-plan가 링크가 아닌 폴더" && ok "경고: 링크가 아닌 Skill 폴더는 v2 Skill을 가림" || ng "Skill 폴더 경고" "$LAST"
 has "이 프로젝트 폴더에서 실행 중인 다른 프로세스 1개: $SPID(sleep 60)" && has "Claude 예약 작업 잠금이 살아 있습니다 (.claude/scheduled_tasks.lock, pid $SPID)" && ok "경고: 이 폴더에서 도는 프로세스·Claude 예약 작업" || ng "실행 중 프로세스 경고" "$LAST"
+LAST="$(cd "$V1W" && bash "$REPO/harness.sh" migrate "$V1W" 2>&1 </dev/null | tee "$WORK/v1warn-tee.out")"
+has "이 프로젝트 폴더에서 실행 중인 다른 프로세스 1개: $SPID(sleep 60)" && ok "경고: 출력을 받는 파이프(| tee)는 다른 프로세스로 세지 않음" || ng "파이프로 이어진 tee 제외" "$LAST"
 kill "$SPID" 2>/dev/null; wait "$SPID" 2>/dev/null
 expect_fail "저장소·설치본의 harness.sh도 v1 프로젝트는 다루지 않음" "v1 프로젝트입니다" R -C "$V1W" status
 LAST="$(R -C "$V1W" doctor 2>&1 </dev/null)"; has "v1 프로젝트라 프로젝트 점검은 건너뜁니다" && ok "doctor: v1 프로젝트는 프로젝트 점검만 건너뜀" || ng "doctor v1" "$LAST"
