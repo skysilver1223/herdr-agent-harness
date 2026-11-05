@@ -671,6 +671,8 @@ archive_milestone() {
   [[ -f "$ROOT/.harness/HISTORY.md" ]] || printf '# 완료 이력\n\n| 날짜 | Milestone | Task | 시도 합계 | 태그 |\n|---|---|---|---|---|\n' >"$ROOT/.harness/HISTORY.md"
   printf '| %s | %s | %s개 | %s | %s |\n' "$(date +%F)" "$m" "$#" "$attempts" "$tag" >>"$ROOT/.harness/HISTORY.md"
   rm -f -- "$ROOT/.harness/runtime/run-$m.log" "$ROOT/.harness/runtime/run-$m.result"
+  # 강제 종료로 남은 run 잠금도 치운다(보관된 Milestone은 status에 행이 없어 보이지 않는다). 도는 run·pid 없는 잠금은 둔다.
+  [[ "$(run_lock_state "$ROOT/.harness/runtime/run-$m.lock")" != dead ]] || rm -rf -- "$ROOT/.harness/runtime/run-$m.lock"
   commit_harness "$m 완료 승인·보관"
   if git -C "$ROOT" cat-file -e "HEAD:.harness/archive/$m/SUMMARY.md" 2>/dev/null; then
     git -C "$ROOT" tag -f "$tag" >/dev/null 2>&1 || warn "태그 생성 실패: $tag"

@@ -107,13 +107,18 @@ cmd_init() {
 ver_before() { [[ -n "$1" && "$1" != "$2" && "$(printf '%s\n' "$1" "$2" | sort -V | head -n 1)" == "$1" ]]; }  # A가 B보다 앞 버전인가
 
 upgrade_one() {  # DIR — 저장소(또는 설치본)의 harness.sh로 실행된다
-  local d old dirty src_old
+  local d old dirty src_old s
   ROOT="$(realpath -m "$1")"
   [[ -f "$ROOT/.harness/project.yaml" ]] || die "Harness 프로젝트가 아닙니다: $ROOT"
   [[ "$(yget "$ROOT/.harness/project.yaml" schema_version)" == 2 ]] ||
     die "schema 2 프로젝트만 업그레이드한다 (이전 버전 프로젝트는 기존 설치본으로 계속 운영): $ROOT"
   dirty="$(git -C "$ROOT" status --porcelain -- .agents/skills .harness/bin 2>/dev/null || true)"
   [[ -z "$dirty" ]] || die "커밋되지 않은 변경이 있어 덮어쓰지 않습니다 (먼저 commit하거나 저장소에 반영):\n$dirty"
+  # 자동 진행(run)이 도는 중이면 올리지 않는다. 도는 run은 옛 코드인데 단계마다 새 코드의 하위 명령을 부르게 된다.
+  for d in "$ROOT"/.harness/runtime/run-*.lock; do
+    s="$(run_lock_state "$d")"
+    [[ "$s" != live:* ]] || { d="${d##*/run-}"; die "자동 진행(run ${d%.lock}, pid ${s#live:})이 도는 중이라 올리지 않습니다 — run이 끝난 뒤(또는 멈춘 뒤) 다시 upgrade한다: $ROOT (그 pid가 run이 아니면(ps -p ${s#live:}) .harness/runtime/run-${d%.lock}.lock 폴더를 지운다)"; }
+  done
   old="$(sed -n 's/^HARNESS_VERSION="\(.*\)"/\1/p' "$ROOT/.harness/bin/lib/core.sh" 2>/dev/null || true)"
   # 버전을 내리지 않는다. 저장소로 올린 프로젝트에 다시 설치하지 않은 옛 설치본으로 upgrade하면 조용히 내려간다.
   if ver_before "$HARNESS_VERSION" "$old"; then
@@ -143,8 +148,12 @@ upgrade_one() {  # DIR — 저장소(또는 설치본)의 harness.sh로 실행�
   if ver_before "$old" 2.3.0 && remote_enabled; then
     info "원격 마운트에 sshfs 옵션을 더할 수 있습니다: .harness/remote.yaml의 mount_options (예: 'follow_symlinks' — 원격의 절대경로 심볼릭 링크를 따라간다). 바꾼 뒤 remote unmount → remote mount."
   fi
+  # 2.3.2에서 자동 진행(run)의 로그·Pane 동작과 결과 값이 바뀌었다. 2.3.2의 upgrade는 이를 알리지 않았으므로 2.3.3까지 한 번 알린다.
+  if ver_before "$old" 2.3.3; then
+    info "자동 진행(run)이 바뀌었습니다: 로그에는 바뀐 것만 남고, --in-pane Pane은 run이 끝나면 스스로 닫힙니다(오류·중단이면 남고 결과는 error). 열려 있는 Orchestrator 세션은 이미 읽은 Skill을 따르므로 새로 시작한다."
+  fi
   git -C "$ROOT" status --short -- .agents .claude .harness/bin .harness/project.yaml 2>/dev/null || true
-  info "변경을 확인(git diff)한 뒤 commit한다. AGENTS.md·템플릿은 프로젝트 고유 내용이 있을 수 있어 바꾸지 않는다."
+  info "변경을 확인(git diff)한 뒤 바로 commit한다(미루면 다음 상태 전이 기록 commit에 .harness 변경이 함께 들어간다). AGENTS.md·템플릿은 프로젝트 고유 내용이 있을 수 있어 바꾸지 않는다."
 }
 
 cmd_upgrade() {  # [DIR...] — 프로젝트 사본에서 부르면 harness_source의 harness.sh로 넘긴다. DIR이 없으면 지금 위치의 프로젝트
@@ -170,7 +179,12 @@ cmd_upgrade() {  # [DIR...] — 프로젝트 사본에서 부르면 harness_sour
     d="$(resolve_root "" 2>/dev/null)" || die "사용법: upgrade DIR... (프로젝트 안에서는 DIR 없이)"
     set -- "$d"
   fi
-  for d in "$@"; do upgrade_one "$d"; done
+  (( $# > 1 )) || { upgrade_one "$1"; return 0; }
+  # 여러 프로젝트: 하나가 거절돼도(도는 run·미커밋 변경 등) 나머지는 올리고, 못 올린 것을 끝에 모아 알린다.
+  # 프로젝트마다 별도 프로세스로 돌린다 — 거절은 die이고, 조건문 안에서는 set -e가 꺼진다.
+  local -a failed=()
+  for d in "$@"; do bash "$HARNESS_BIN" upgrade "$d" || failed+=("$d"); done
+  (( ${#failed[@]} == 0 )) || die "올리지 못한 프로젝트 ${#failed[@]}개: ${failed[*]} — 위의 사유를 해결한 뒤 그 프로젝트만 다시 upgrade한다."
 }
 
 # 설치본 폴더의 정체: none(없음·빈 폴더) | v2(install이 만든 설치본, 표식 INSTALLED) | v1(번호 붙은 lib의 옛 설치본) | other

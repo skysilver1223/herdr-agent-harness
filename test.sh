@@ -7,7 +7,7 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d "${TMPDIR:-/tmp}/harness-test.XXXXXX")"
-trap 'chmod -R u+rwx -- "$WORK" 2>/dev/null; rm -rf -- "$WORK"' EXIT   # 권한을 막아 둔 폴더(migrate 검사)도 지운다
+trap 'kill ${FRUN:-} ${OPID:-} 2>/dev/null; chmod -R u+rwx -- "$WORK" 2>/dev/null; rm -rf -- "$WORK"' EXIT   # 도는 run 흉내를 끝내고, 권한을 막아 둔 폴더(migrate 검사)도 지운다
 PASS=0 FAIL=0 LAST=""
 
 ok() { PASS=$((PASS + 1)); printf 'PASS  %s\n' "$1"; }
@@ -28,6 +28,12 @@ expect_fail() {
 }
 check() { local name="$1"; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else ng "$name"; fi; }
 has() { [[ "$LAST" == *"$1"* ]]; }
+# 도는 run 흉내: 살아 있는 프로세스의 pid와 정체(부팅 ID·시작 시각)를 run처럼 잠금에 적는다 → FRUN
+fake_run() {  # LOCK
+  sleep 300 >/dev/null 2>&1 & FRUN=$!
+  mkdir -p "$1"; echo "$FRUN" >"$1/pid"
+  bash -c 'source "$1/lib/core.sh"; source "$1/lib/auto.sh"; run_proc_id "$2"' _ "$REPO" "$FRUN" >"$1/start"
+}
 # run 로그에서 같은 Task의 같은 줄이 이어지면 실패한다(run을 새로 시작한 줄부터 다시 센다).
 # 자동 교체 줄은 그 Task의 직전 줄을 지운다 — run도 교체 뒤 다시 착수한 줄을 새로 남긴다.
 run_log_clean() {
@@ -115,7 +121,7 @@ chmod +x "$FAKE/bin/herdr" "$FAKE/bin/ssh" "$FAKE/bin/claude"
 export FAKE_DIR="$FAKE" FAKE_HOOK="$FAKE/hook.sh" PATH="$FAKE/bin:$PATH" HERDR_ENV=1 HARNESS_NO_SLEEP=1 HARNESS_NO_PULL=1 HARNESS_SKIP_MOUNT_CHECK=1
 export GIT_CONFIG_GLOBAL="$WORK/gitconfig" GIT_CONFIG_NOSYSTEM=1
 export TMPDIR="$WORK/tmp"; mkdir -p "$TMPDIR"   # 임시 파일은 테스트 폴더 안에만 (남으면 누수 검사가 잡는다)
-unset HARNESS_AGENT HERDR_PANE_ID FAKE_CURRENT_PANE
+unset HARNESS_AGENT HERDR_PANE_ID FAKE_CURRENT_PANE XDG_DATA_HOME   # XDG_DATA_HOME이 있으면 install 검사가 실제 설치 위치에 쓴다
 git config --file "$GIT_CONFIG_GLOBAL" user.name tester
 git config --file "$GIT_CONFIG_GLOBAL" user.email tester@example.com
 git config --file "$GIT_CONFIG_GLOBAL" init.defaultBranch main
@@ -321,7 +327,9 @@ has "run_result=milestone_ready" && ok "재작업 뒤 다시 승인 대기" || n
 check "Worker 지시서에 반려 사유" grep -q 'two.txt 형식을 다시 확인' "$P/.harness/runtime/task-002-worker.context.md"
 check "Reviewer 지시서에 반려 사유 확인 지시" grep -q '사용자 반려 사유 — 해소됐는지' "$P/.harness/runtime/task-002-reviewer.context.md"
 expect_fail "확인 플래그 없는 Milestone 승인 거부" "confirm-user-approval" H approve milestone-001
+bash -c 'exit 0' & DPID=$!; wait "$DPID"; mkdir -p "$P/.harness/runtime/run-milestone-001.lock"; echo "$DPID" >"$P/.harness/runtime/run-milestone-001.lock/pid"
 expect_ok "Milestone 승인" H approve milestone-001 --confirm-user-approval
+check "강제 종료로 남은 run 잠금(죽은 pid)도 치움" test ! -e "$P/.harness/runtime/run-milestone-001.lock"
 check "보관함 요약" test -f "$P/.harness/archive/milestone-001/SUMMARY.md"
 check "Task 파일 이동" test ! -e "$P/.harness/tasks/task-001.yaml" -a -f "$P/.harness/archive/milestone-001/tasks/task-001.yaml"
 check "이력 한 줄" grep -q 'milestone-001' "$P/.harness/HISTORY.md"
@@ -395,14 +403,21 @@ CMD51="$(cat "$FAKE/pane-run")"; PANE="${CMD51##*herdr pane close }"
 check "Pane 명령에 Milestone과 닫기 (결과 조건 없음)" bash -c '[[ "$1" == *" run milestone-051 "*"&& herdr pane close "* && "$1" != *milestone_ready* ]]' _ "$CMD51"
 expect_ok "Pane에서 run 실행 (승인 대기로 끝남)" bash -c "$CMD51"
 check "승인 대기로 끝나면 Pane을 닫음" test ! -e "$FAKE/panes/$PANE"
-mkdir "$P/.harness/runtime/run-milestone-051.lock"; echo "$$" >"$P/.harness/runtime/run-milestone-051.lock/pid"
+LK51="$P/.harness/runtime/run-milestone-051.lock"; fake_run "$LK51"
 N0="$(cat "$FAKE/count")"
-expect_fail "같은 Milestone의 run이 돌고 있으면 Pane을 만들기 전에 거절" "이미 실행 중" H run milestone-051 --in-pane
+expect_fail "같은 Milestone의 run이 돌고 있으면 Pane을 만들기 전에 거절" "이미 실행 중입니다 (pid $FRUN)" H run milestone-051 --in-pane
 check "거절할 때 Pane을 만들지 않음" test "$(cat "$FAKE/count")" = "$N0"
 touch "$FAKE/panes/$PANE"; cp "$L" "$WORK/runlog.before"; cp "$P/.harness/runtime/run-milestone-051.result" "$WORK/runres.before"
 expect_fail "그 사이 Pane에서 시작한 run도 거절 (오류로 끝남)" "이미 실행 중" bash -c "$CMD51"
 check "오류로 끝난 Pane은 남김" test -e "$FAKE/panes/$PANE"
 check "거절된 run은 돌던 run의 로그·결과를 건드리지 않음" bash -c "cmp -s '$L' '$WORK/runlog.before' && cmp -s '$P/.harness/runtime/run-milestone-051.result' '$WORK/runres.before'"
+kill "$FRUN" 2>/dev/null; wait "$FRUN" 2>/dev/null; FRUN=
+sleep 300 >/dev/null 2>&1 & OPID=$!; echo "$OPID" >"$LK51/pid"   # 강제 종료 뒤 남은 잠금의 pid를 다른 프로세스가 씀 (정체는 옛 run 것)
+expect_ok "status (남은 잠금의 pid를 다른 프로세스가 씀)" H status
+grep -q '^| milestone-051 |.*| milestone_ready |$' <<<"$LAST" && ok "잠글 때 적은 정체와 다른 프로세스는 도는 run으로 보지 않음 (이름·링크와 무관)" || ng "pid 재사용 판정" "$LAST"
+rm -f "$LK51/start"
+expect_fail "정체를 적지 않은 옛 잠금은 pid가 살아 있으면 도는 run으로 봄 (두 run이 함께 돌지 않게)" "ps -p $OPID" H run milestone-051 --in-pane
+kill "$OPID" 2>/dev/null; wait "$OPID" 2>/dev/null; OPID=
 rm -f "$FAKE/panes/$PANE" "$P/.harness/runtime/run-milestone-051.lock/pid"
 expect_fail "pid 없는 잠금(막 시작하는 run일 수 있음)은 거절하고 정리 방법을 알림" "pid가 없습니다" H run milestone-051 --in-pane
 check "그때도 Pane을 만들지 않음" test "$(cat "$FAKE/count")" = "$N0"
@@ -680,19 +695,29 @@ rm -f "$P/.harness/tasks/task-003-1.yaml" "$P/.harness/intents/task-003-1-intent
 echo "== 8. 업그레이드 =="
 V="$(sed -n 's/^HARNESS_VERSION="\(.*\)"/\1/p' "$REPO/lib/core.sh")"
 sed -i 's/^HARNESS_VERSION=.*/HARNESS_VERSION="2.2.0"/' "$P/.harness/bin/lib/core.sh"; commit_all "옛 bin 흉내"
-expect_ok "저장소에서 업그레이드" R upgrade "$P"
-has "2.2.0 → $V" && ok "버전 표시" || ng "버전 표시" "$LAST"
-has "--permission-mode auto(Claude Code auto 모드)로 바뀌었습니다" && ok "업그레이드: claude auto 기본 인수 변경 안내" || ng "업그레이드 안내" "$LAST"
-! has "mount_options" && ok "원격 모드가 아니면 마운트 옵션 안내 없음" || ng "마운트 옵션 안내 (원격 아님)" "$LAST"
-commit_all "upgrade" 2>/dev/null || true
 sed -i 's/^HARNESS_VERSION=.*/HARNESS_VERSION="2.2.1"/' "$P2/.harness/bin/lib/core.sh"
 git -C "$P2" add -A && git -C "$P2" commit -qm "옛 bin 흉내"
-expect_ok "원격 모드 프로젝트 업그레이드" R upgrade "$P2"
+LK="$P/.harness/runtime/run-milestone-001.lock"
+fake_run "$LK"
+expect_fail "자동 진행(run)이 도는 프로젝트는 올리지 않음 (도는 옛 run이 새 코드를 섞어 쓰지 않게)" "run milestone-001, pid $FRUN" R upgrade "$P"
+check "거절할 때 아무것도 바꾸지 않음" bash -c "grep -q 'HARNESS_VERSION=\"2.2.0\"' '$P/.harness/bin/lib/core.sh' && test -z \"\$(git -C '$P' status --porcelain -- .agents .harness/bin)\""
+expect_fail "여러 프로젝트를 한 번에: 거절된 것만 빼고 올린 뒤 모아서 알림" "올리지 못한 프로젝트 1개: $P" R upgrade "$P" "$P2"
 has "mount_options" && ok "업그레이드: 원격 모드 프로젝트에 마운트 옵션 안내" || ng "마운트 옵션 안내" "$LAST"
+check "거절되지 않은 프로젝트는 올라가고 거절된 프로젝트는 그대로" bash -c "grep -q 'HARNESS_VERSION=\"$V\"' '$P2/.harness/bin/lib/core.sh' && grep -q 'HARNESS_VERSION=\"2.2.0\"' '$P/.harness/bin/lib/core.sh'"
+kill "$FRUN" 2>/dev/null; wait "$FRUN" 2>/dev/null; FRUN=
+sleep 300 >/dev/null 2>&1 & OPID=$!; echo "$OPID" >"$LK/pid"   # 강제 종료 뒤 남은 잠금의 pid를 다른 프로세스가 씀
+expect_ok "저장소에서 업그레이드 (남은 잠금의 pid를 다른 프로세스가 써도 막지 않음)" R upgrade "$P"
+kill "$OPID" 2>/dev/null; wait "$OPID" 2>/dev/null; OPID=; rm -f "$LK/pid" "$LK/start"; rmdir "$LK"
+has "2.2.0 → $V" && ok "버전 표시" || ng "버전 표시" "$LAST"
+has "--permission-mode auto(Claude Code auto 모드)로 바뀌었습니다" && ok "업그레이드: claude auto 기본 인수 변경 안내" || ng "업그레이드 안내" "$LAST"
+has "자동 진행(run)이 바뀌었습니다" && ok "업그레이드: 2.3.2 자동 진행(로그·Pane) 변경 안내" || ng "자동 진행 변경 안내" "$LAST"
+! has "mount_options" && ok "원격 모드가 아니면 마운트 옵션 안내 없음" || ng "마운트 옵션 안내 (원격 아님)" "$LAST"
+commit_all "upgrade" 2>/dev/null || true
 echo "# local edit" >>"$P/.agents/skills/harness-work/SKILL.md"
 expect_fail "로컬 수정이 있으면 덮어쓰지 않음" "커밋되지 않은 변경" H upgrade
 git -C "$P" checkout -q -- .agents/skills/harness-work/SKILL.md
 expect_ok "프로젝트 안에서 업그레이드 (harness_source)" H upgrade
+! has "자동 진행(run)이 바뀌었습니다" && ok "이미 같은 버전이면 변경 안내를 되풀이하지 않음" || ng "변경 안내 반복" "$LAST"
 
 echo "== 11. v1 이전(migrate) · 재검증(verify) =="
 # 실제 v1 생성기 형식(policies/·evidence/·STATE.md·waves/·.agents/roles/)을 따른 견본 프로젝트.

@@ -39,14 +39,33 @@ run_nap() {
   RUN_NAP=""
 }
 
-# run 잠금 상태 (run과 status가 같은 기준으로 본다) → none | nopid | live:PID | dead
-run_lock_state() {  # LOCK
-  local p
+# 프로세스를 다시 알아볼 정체: 부팅 ID + 시작 시각(/proc/PID/stat 22번째 칸). pid가 다시 쓰여도 달라진다.
+# 읽을 수 없으면 빈 값, 좀비면 zombie(이미 끝났다).
+run_proc_id() {  # PID
+  local s b=""
+  local -a f
+  { read -r s <"/proc/$1/stat"; } 2>/dev/null || return 0
+  read -r -a f <<<"${s##*) }"   # 명령 이름에 공백·괄호가 있어도 마지막 ')' 뒤부터 센다: f[0]=3번째 칸(state)
+  [[ "${f[0]:-}" != Z ]] || { printf zombie; return 0; }
+  { read -r b </proc/sys/kernel/random/boot_id; } 2>/dev/null || true
+  printf '%s %s' "$b" "${f[19]:-}"
+}
+
+# run 잠금 상태 (run·status·upgrade·approve가 같은 기준으로 본다) → none | nopid | live:PID | dead
+run_lock_state() {  # LOCK(.harness/runtime/run-<m>.lock)
+  local p want got
   [[ -d "$1" ]] || { echo none; return 0; }
   p="$(cat "$1/pid" 2>/dev/null || true)"
-  if [[ -z "$p" ]]; then echo nopid
-  elif [[ "$p" =~ ^[1-9][0-9]*$ ]] && kill -0 "$p" 2>/dev/null; then echo "live:$p"
-  else echo dead; fi
+  if [[ -z "$p" ]]; then echo nopid; return 0; fi
+  if [[ ! "$p" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$p" 2>/dev/null; then echo dead; return 0; fi
+  # 강제 종료(SIGKILL·WSL 재시작)로 남은 잠금의 pid를 다른 프로세스가 다시 쓸 수 있다. 잠글 때 적어 둔 정체와
+  # 다르면 그 run이 아니다. 정체를 적지 않은 옛 잠금이나 지금 정체를 읽을 수 없으면 pid만 본다(두 run이 함께 돌지 않게).
+  want="$(cat "$1/start" 2>/dev/null || true)"
+  if [[ -n "$want" ]]; then
+    got="$(run_proc_id "$p")"
+    [[ -z "$got" || "$got" == "$want" ]] || { echo dead; return 0; }
+  fi
+  echo "live:$p"
 }
 
 # 잠금을 쥔 run이 살아 있으면 거절한다. pid가 죽은 잠금은 지나간다(잠글 때 회수한다).
@@ -56,7 +75,7 @@ run_lock_check() {  # LOCK MILESTONE
   case "$s" in
     # 잠금 폴더를 만든 직후 pid를 쓰기 전일 수 있어 pid가 없으면 도는 중으로 본다(두 run이 함께 돌지 않게).
     nopid) die "$2 자동 진행 잠금($(rel "$1"))에 pid가 없습니다. 막 시작하는 run이 아니면(몇 초 뒤에도 그대로면) 그 폴더를 지운 뒤 다시 실행한다." ;;
-    live:*) die "$2 자동 진행이 이미 실행 중입니다 (pid ${s#live:}). 새로 띄우지 말고 그 run을 확인한다: status · 로그 .harness/runtime/run-$2.log" ;;
+    live:*) die "$2 자동 진행이 이미 실행 중입니다 (pid ${s#live:}). 새로 띄우지 말고 그 run을 확인한다: status · 로그 .harness/runtime/run-$2.log (그 pid가 run이 아니면(ps -p ${s#live:}) $(rel "$1") 폴더를 지운다)" ;;
   esac
 }
 
@@ -417,6 +436,7 @@ cmd_run() {
     rm -rf -- "$lock"; mkdir "$lock"
   fi
   printf '%s\n' "$$" >"$lock/pid"
+  run_proc_id "$$" >"$lock/start"   # pid가 다시 쓰여도 이 run인지 알아보게
   RUN_LOG="$ROOT/.harness/runtime/run-$m.log"
   trap "run_exit \$? $(printf '%q %q' "$m" "$lock")" EXIT
   trap 'run_stop 130' INT; trap 'run_stop 143' TERM; trap 'run_stop 129' HUP; trap 'run_stop 141' PIPE
