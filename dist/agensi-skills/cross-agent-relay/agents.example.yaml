@@ -1,0 +1,154 @@
+# Capability registry for the cross-agent-relay skill.
+#
+# Copy this file to .harness/agents.yaml in your repository and edit it:
+#   - set enabled: false for agents you do not use
+#   - check each run command against your installed version (flags change between releases)
+#   - add what you have seen work yourself, with source: user_observed
+#
+# source values:
+#   docs          stated in the vendor's official documentation (checked December 2026)
+#   user_observed you have seen it work in your own environment
+#   untested      assembled from the documentation but not yet run
+# In this example file, user_observed means the skill author observed it on the version named in
+# the note. Re-check on your own version before relying on it.
+#
+# manual lists capabilities that exist only in the agent's interactive session. The skill uses them
+# through a manual relay: it prepares the prompt, you run it in that session and paste the answer back.
+#
+# Placeholders in run commands:
+#   {prompt_file}  path of the prompt file the skill writes under .harness/exchanges/
+#   {workdir}      repository root
+# Every run command must keep the agent read-only. Never add flags that skip or bypass permissions.
+
+version: 1
+
+defaults:
+  timeout_seconds: 600
+  # A single shell argument is limited to about 128 KB on Linux. Keep prompts short:
+  # send excerpts, or name files the delegated agent can read itself.
+  max_prompt_kb: 100
+  # Web searches a delegated agent may run per call; the skill writes this into every prompt.
+  search_budget: 5
+
+agents:
+  claude:
+    vendor: Anthropic
+    binary: claude
+    enabled: true
+    run: >-
+      claude -p "$(cat {prompt_file})"
+      --tools "Read,Grep,Glob,WebSearch,WebFetch"
+      --allowedTools "WebSearch WebFetch"
+      --disallowedTools "mcp__*"
+      --permission-mode dontAsk
+      --output-format text
+    read_only: {how: "tool allow-list plus dontAsk; anything else is denied", source: docs}
+    strengths:
+      - {tag: live_web_search, note: "WebSearch with allowed/blocked domain filters", source: docs}
+      - {tag: url_read, note: "WebFetch reads a given URL (first 100K characters; no private addresses)", source: docs}
+      - {tag: long_context, note: "1M-token context on current models", source: docs}
+      - {tag: pdf_image_input, note: "Read handles images and PDFs", source: docs}
+      - {tag: code_review, note: "built-in code review features", source: docs}
+    limits:
+      - "YouTube, robots.txt, and paywall behavior are not documented"
+      - "Without --bare, project hooks and .mcp.json servers still run"
+    usage_check: "/usage in an interactive session"
+
+  codex:
+    vendor: OpenAI
+    binary: codex
+    enabled: true
+    run: >-
+      codex exec -s read-only
+      -c 'approval_policy="never"'
+      -c 'web_search="live"'
+      --skip-git-repo-check -C {workdir} - < {prompt_file}
+    read_only: {how: "read-only sandbox; network off except the hosted web search tool", source: docs}
+    strengths:
+      - {tag: live_web_search, note: "hosted web_search; the default is a cached index, so the run command turns on live search", source: docs}
+      - {tag: code_review, note: "codex exec review", source: docs}
+      - {tag: deep_reasoning, note: "model_reasoning_effort up to max", source: docs}
+      - {tag: image_input, note: "-i attaches PNG or JPEG", source: docs}
+    limits:
+      - "Fetching a specific URL and YouTube are not documented"
+      - "How exhausted usage shows up in codex exec is not documented"
+      - "--search is a top-level flag: `codex --search exec ...` works, `codex exec --search` is rejected (codex-cli 0.169.0)"
+    usage_check: "/status or /usage in an interactive session"
+
+  agy:
+    vendor: Google
+    binary: agy
+    enabled: true
+    run: >-
+      agy -p "$(cat {prompt_file})"
+      --mode plan
+      --settings '{"permissions":{"allow":["read_url(*)"],"deny":["write_file(*)","command(*)","execute_url(*)","download_url(*)","mcp(*)"]}}'
+      --output-format text
+    read_only: {how: "plan mode plus deny rules; with agy 1.5.14 (2026-12-09) the deny rules blocked a file write and a shell command while reads worked. The docs do not promise this, so keep the post-run Git check", source: user_observed}
+    strengths:
+      - {tag: google_search, note: "search_web is grounded in Google Search; works with the run command below (agy 1.5.14)", source: user_observed}
+      - {tag: long_context, note: "up to 512K tokens with Gemini 4 Neon", source: docs}
+    manual:
+      - {tag: url_read, note: "interactive sessions only, and not in plan mode. /browser runs a browser subagent that drives Chrome through DevTools: it needs a running Chrome with remote debugging enabled (chrome://inspect/#remote-debugging); observed working with agy 1.5.14 and Chrome 159 (2026-12-09)", source: user_observed}
+      - {tag: youtube, note: "with /browser it read a YouTube page: player length, upload date, channel, the transcript panel, and video frames; no audio (agy 1.5.14, Chrome 159, 2026-12-09)", source: user_observed}
+      - {tag: video_input, note: "video files can be pasted in interactive sessions", source: docs}
+    limits:
+      - "agy -p may default to auto mode, which approves edits (on one account auto was unavailable and it used the default mode): never call it without the read-only flags"
+      - "search_web worked in a -p run with these settings and needed no extra rule (agy 1.5.14, 2026-12-09)"
+      - "Cannot read a given URL or YouTube video with -p: agy 1.5.14 offered only search_web, with plan mode and with the default mode alike. Use a manual relay for pages and videos"
+      - "Tools available in -p include edit_file, schedule, send_message, swarm, and subagent tools. Only denial of write_file and shell commands was tested; whether write_file(*) also covers edit_file is not confirmed. The Git check catches file changes, not schedules or messages"
+      - "Search answers cite Google grounding redirect links (vertexaisearch.cloud.google.com/...), not the final pages"
+      - "Without a search budget one research call ran 19 searches in about 4 minutes"
+    usage_check: 'agy -p "/usage"'
+
+  gemini:
+    vendor: Google
+    binary: gemini
+    # Since June 2026 Gemini CLI no longer serves free or Google AI Pro/Ultra accounts; agy replaces it.
+    enabled: false
+    run: >-
+      gemini -p "Follow the task in the input above."
+      --approval-mode default -o text < {prompt_file}
+    read_only: {how: "non-interactive runs deny anything that needs approval; never use plan mode non-interactively", source: docs}
+    strengths:
+      - {tag: google_search, note: "google_web_search returns a summary with source links", source: docs}
+      - {tag: url_read, note: "web_fetch, up to 20 URLs; needs a policy rule to run non-interactively", source: docs}
+      - {tag: audio_pdf_input, note: "read_file handles audio, images, and PDF", source: docs}
+    limits:
+      - "Its URL reader lists YouTube and paywalled pages as unsupported"
+    usage_check: "/stats model in an interactive session"
+
+  copilot:
+    vendor: GitHub
+    binary: copilot
+    enabled: true
+    run: >-
+      copilot -p "$(cat {prompt_file})" -s --no-ask-user
+      --available-tools='view,grep,glob,web_fetch'
+      --deny-tool=write
+    read_only: {how: "tool allow-list plus write denial; unapproved requests are denied when unattended", source: docs}
+    strengths:
+      - {tag: multi_vendor_models, note: "runs models from Anthropic, OpenAI, Google, and Microsoft", source: docs}
+      - {tag: github_integration, note: "built-in GitHub MCP server: issues, pull requests, Actions", source: docs}
+      - {tag: url_read, note: "web_fetch returns a page as markdown", source: docs}
+    limits:
+      - "Uses monthly AI credits"
+      - "YouTube is not documented"
+    usage_check: "/usage in an interactive session, or the billing dashboard"
+
+  grok:
+    vendor: SpaceXSI
+    binary: grok
+    # Grok Build, formerly Cursor CLI (the installer may also provide a cursor-agent alias).
+    enabled: true
+    run: >-
+      grok -p "$(cat {prompt_file})" --cwd {workdir}
+      --permission-mode dontAsk --allow Read --allow Grep
+      --sandbox read-only --output-format plain
+    read_only: {how: "dontAsk plus read allow rules plus read-only sandbox", source: docs}
+    strengths:
+      - {tag: multi_vendor_models, note: "Anthropic, OpenAI, Google, and Grok models", source: docs}
+      - {tag: web_search, note: "web_search tool; web_fetch is off by default", source: docs}
+    limits:
+      - "Whether the read-only sandbox also blocks the built-in web tools is not documented"
+    usage_check: "/usage in an interactive session"

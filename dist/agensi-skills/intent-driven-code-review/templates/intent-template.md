@@ -1,0 +1,67 @@
+# Intent: {{TASK_ID}}
+
+<!-- The single source of truth for what this task is meant to do, and not do.
+     Agree on it before implementation starts. If the scope changes, update this
+     file and agree on it again (Git keeps the history).
+     Save it as .harness/intents/{{TASK_ID}}-intent.md -->
+
+- Task ID: {{TASK_ID}}
+- Created: {{DATE}}
+- Author agent: {{AUTHOR_AGENT}}
+  <!-- Tool, vendor, and model of whoever will implement it, e.g.
+       "Codex CLI (OpenAI, <model>)", "Claude Code (Anthropic, <model>)", or "human".
+       The reviewer uses this for review independence, but still checks the actual
+       author (commit trailers, the author's report). -->
+
+## Why
+
+[Why this task is needed now. Cite the spec, issue, or user decision it comes from.]
+
+## What
+
+[Summary of the deliverable. It should map one-to-one to the Write Scope.]
+
+## Write Scope
+
+[Files and directories this task may change. Everything else is out of bounds.]
+
+- `{{PATH}}`
+
+## Not
+
+[What this task deliberately does not do: decided exclusions, not "didn't get to it".
+ Items can be files, behaviors, or rules. The reviewer rejects the change immediately
+ if any of them is violated.]
+
+- {{EXCLUSION}}
+
+## Acceptance Criteria
+
+| ID | Type | Check | Expected |
+|---|---|---|---|
+| AC-001 | command | `{{COMMAND}}` | exit 0 |
+| AC-002 | manual | {{HOW_TO_CHECK}} | {{EXPECTED_OBSERVATION}} |
+
+<!-- command: the reviewer re-runs it. manual: the reviewer checks it as described. -->
+
+## Constraints
+
+[Policies and rules that apply to this task. Link to them (an AGENTS.md section, an ADR,
+ a style guide) instead of copying them.]
+
+## Invariants
+
+[Properties that must hold before and after the change.
+ Examples: "Public API signatures stay the same." "Missing values are never filled with 0."]
+
+## Open Questions / Decision Gates
+
+- [ ] {{QUESTION}} (when resolved, link the decision: issue comment, ADR, or PR thread)
+
+> Do not start implementation until every box is checked.
+> Do not repeat these gates in the Acceptance Criteria; they are managed only here.
+
+## Verification Intent
+
+[Why the acceptance criteria are enough to prove the change works.
+ The reviewer checks the actual criteria against this.]

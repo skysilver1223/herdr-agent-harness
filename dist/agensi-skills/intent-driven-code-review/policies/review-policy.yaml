@@ -1,0 +1,57 @@
+# Review policy for the intent-driven-code-review skill.
+# To customize it for one project, copy this file to .harness/policies/review-policy.yaml
+# in that repository. A project copy takes precedence over this default.
+version: 1
+
+review:
+  # Every review scores each axis PASS, FAIL, or NA. Any FAIL means CHANGES_REQUESTED.
+  # One defect fails every axis it independently breaks.
+  focus:
+    - requirement_coverage   # every requirement and acceptance criterion is met
+    - correctness            # logic, edge cases, and error handling are right
+    - regression_risk        # existing behavior and other modules keep working
+    - security_and_secrets   # no hard-coded secrets, injection risks, or unsafe permissions
+    - maintainability        # readable, consistent with project conventions, sensibly structured
+    - verification_quality   # the checks really exercise the change and are reproducible
+    - intent_alignment       # Not items respected; changed files inside the Write Scope; Invariants and Constraints kept
+
+  # Optional project-specific review points, scored like the axes above.
+  # Example: ["Database migrations must be reversible", "Public API changes need a changelog entry"]
+  project_focus: []
+
+  # Any one of these forces CHANGES_REQUESTED, whatever the axis results are.
+  immediate_rejection:
+    - intent_not_violation           # the change violates an item listed under the intent's "Not"
+    - security_and_secrets_finding   # a secret is exposed or a serious security flaw is introduced
+    - evidence_mismatch              # the author's claimed results differ from the diff or a re-run
+    - unmet_acceptance_criterion     # an acceptance criterion is not satisfied
+
+  verdicts: [APPROVED, CHANGES_REQUESTED]
+
+  independence:
+    # Recommended: the reviewer comes from a different vendor than the author.
+    # Same vendor with a different model is the next best option.
+    provider_must_differ_from_worker: true
+    # warn  = record the review level and continue (works for single-agent setups)
+    # block = stop with BLOCKED when the reviewer is too close to the author:
+    #         cross_model, same_model, or unknown if provider_must_differ_from_worker is true;
+    #         same_model or unknown if it is false
+    enforcement: warn
+    levels: [cross_provider, cross_model, same_model, human, unknown]
+
+  rerun:
+    # Verification commands (tests, linters, type checks, builds) may run without asking.
+    allow_verification_commands: true
+    # Ask first before anything that deploys, deletes data, writes outside the
+    # repository, calls an external service with side effects, or needs credentials.
+    confirm_side_effects: true
+    # Re-running tests executes the author's code: ask first (or use a sandbox)
+    # when the change comes from an untrusted contributor.
+    confirm_untrusted_code: true
+
+  output:
+    # Used unless the user's prompt names other locations.
+    intent_dir: .harness/intents
+    review_dir: .harness/reviews
+    # n increases per task; an earlier review is never overwritten.
+    file_pattern: "{task}-review-{n}.md"
