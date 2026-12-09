@@ -117,18 +117,21 @@ This folder is a Claude Code plugin named `agent-workflow-skills` (display name 
 - `plugin.json` describes the plugin and lists two skill locations: `./` (this folder, which holds the four standalone skill folders) and `./spec-plan-work-review-kit` (which holds the four `workflow-*` skill folders).
 - `marketplace.json` is a marketplace with one plugin. The marketplace is also named `agent-workflow-skills`, and the plugin's source is this folder (`./`).
 
-Install from a local copy of this folder (the folder that contains `.claude-plugin/` and this manual):
+Install from GitHub, where the plugin is the root of its own repository:
 
 ```bash
-claude plugin marketplace add <path-to>/agensi-skills
+claude plugin marketplace add skysilver1223/agent-workflow-skills
 claude plugin install agent-workflow-skills@agent-workflow-skills
 ```
 
-The install argument is `<plugin>@<marketplace>`; both names are `agent-workflow-skills`.
+The install argument is `<plugin>@<marketplace>`; both names are `agent-workflow-skills`. To install from a local copy instead, pass its path: `claude plugin marketplace add <path-to-this-folder>`. `claude plugin marketplace add <owner>/<repo>` looks for a marketplace only at the repository root (`.claude-plugin/marketplace.json`), so a copy inside a larger repository has to be added by path.
 
-**Installing from GitHub.** `claude plugin marketplace add <owner>/<repo>` looks for a marketplace only at the repository root (`.claude-plugin/marketplace.json`). If this folder sits inside a larger repository, that command will not find it. To install straight from GitHub, publish this folder as the root of its own repository; then `claude plugin marketplace add <owner>/<repo>` followed by the same `claude plugin install` command works.
+The plugin installs the skills (Claude Code keeps them in its plugin cache, not in your project). Project files such as the relay registry and the kit's `AGENTS.md` are still set up per project, and with a plugin the easiest way is to ask the agent, which copies the templates from its own skill folder:
 
-The plugin installs the skills. Project files such as the relay registry and the kit's `AGENTS.md` are still set up per project (sections 3.3 and 3.4).
+```text
+Set up this project for the spec-plan-work-review workflow.
+Set up cross-agent-relay in this project.
+```
 
 ### 3.2 By copying folders
 
@@ -168,7 +171,7 @@ If you want another agent to review through `cross-agent-relay` (Procedure C), i
 
 ### 3.3 Per-skill project setup
 
-The commands below assume a Claude Code project-level copy in `.claude/skills/`. With another agent, or after a plugin install, copy the same files from wherever the skill folder lives (for example from your local copy of this folder).
+The commands below assume a Claude Code project-level copy in `.claude/skills/`. With another agent, copy the same files from wherever the skill folder lives. After a plugin install, ask the agent to set the project up instead (section 3.1).
 
 | Skill | Setup |
 |---|---|
@@ -193,7 +196,7 @@ The commands below assume a Claude Code project-level copy in `.claude/skills/`.
    git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit"
    ```
 
-   If you installed the plugin, there is no `.claude/skills/` copy: take the template from `spec-plan-work-review-kit/workflow-guide/templates/AGENTS-template.md` in this folder, and add only the files you created to the commit.
+   If you installed the plugin, there is no `.claude/skills/` copy: ask "Set up this project for the spec-plan-work-review workflow." `workflow-guide` copies `AGENTS-template.md` from its own folder, fills it in with you, and proposes a setup commit of `AGENTS.md` only.
 
    Alternatively, let the first plan commit include it: the plan commit adds `AGENTS.md` and the installed skill folders if they are not committed yet. A repository with no commit at all needs one before work starts; the coordinator asks for an initial commit of the setup files.
 
@@ -844,7 +847,7 @@ else echo "Install tmux, or run inside Herdr"; fi
 
 #### Approval rules
 
-Your agent's own permission checks cannot see inside the pane: they see `tmux send-keys` or `herdr pane run`, not the command it carries. So the skill applies its own rules:
+Your agent's own permission checks cannot see inside the pane: they see `tmux send-keys` or `herdr pane run`, not the command it carries. Keep those two out of your agent's allow list, so its permission prompt still shows you every pane command (the skill never adds or suggests them). On top of that, the skill applies its own rules:
 
 - **Local pane:** read-only commands may run directly. Anything that changes state needs your explicit approval first: you see the exact command and the pane. An approval covers that exact command in that pane for the rest of the session (for example rerunning `npm test`); any other command needs its own approval. When unsure, the agent asks.
 - **Remote pane:** every command needs approval, read-only ones and repeats of an approved command included. Before each command, the agent re-checks which host the pane is on and shows it with the command.
@@ -969,7 +972,7 @@ If it is new, start with workflow-spec. Stop only where my decision is needed.
 
 **Procedure ("Where are we?").** It reads the files and takes the first step that applies:
 
-1. No `.harness/SPEC.md`, or its approval says `draft`: run `workflow-spec`.
+1. No `AGENTS.md` (or `CLAUDE.md`) section for this workflow: offer to set the project up. Then, with no `.harness/SPEC.md`, or one whose approval says `draft`: run `workflow-spec`.
 2. SPEC approved and no milestone open (none planned yet, or the last one closed): run `workflow-plan` for the next milestone.
 3. Tasks of the open milestone are `draft`: if a Task's newest `history` note starts with `revise:`, run `workflow-plan` to revise that Task first (the planner then appends a `revised:` line). Then show the plan table and ask for approval with `workflow-plan` steps 8 and 9, without planning the rest again. After approval, propose the plan commit.
 4. A Task is `blocked`, or `in_progress` while its worker has stopped (a BLOCKED report or a handover newer than its last `history` line): set `blocked` if needed, show you the reason and the handover's Next Single Action, and ask how to continue (see "Leaving `blocked`" in 5.5.5).
@@ -984,7 +987,7 @@ Before acting, it reports where things stand in one short table (Task, status, w
 
 **Assigning agents.** Each Task names its worker and reviewer as tool and vendor, for example "Codex CLI (OpenAI)". The workflow works with one agent, but a reviewer from a different vendor catches more. With only one vendor, assign a different model, or at least a fresh session, and say so in the intent; lowering review independence is your decision, made with the plan approval. You start each agent in the project (another terminal, IDE window, or session) and tell it which skill and Task to run, for example "Use workflow-work for task-003."
 
-**Files it writes.** Task `status`, `history`, and `completion` (and `worker` or `reviewer` when you reassign); the "Closed" column of `.harness/MILESTONES.md`; Task worktrees (`git worktree add ../<repo>-<task> -b <task>`); the `done` commit (with your agreement). To set up a new project, copy `templates/AGENTS-template.md` to `AGENTS.md` (or add it to `CLAUDE.md`).
+**Files it writes.** Task `status`, `history`, and `completion` (and `worker` or `reviewer` when you reassign); the "Closed" column of `.harness/MILESTONES.md`; Task worktrees (`git worktree add ../<repo>-<task> -b <task>`); the `done` commit (with your agreement). To set up a new project (also after a plugin install), it copies `templates/AGENTS-template.md` from its own folder to `AGENTS.md` (or merges it into `CLAUDE.md`), fills it in with you, and proposes the setup commit.
 
 **Safety rules.** The kit-wide rules above. It never guesses your decision and never commits outside the two commit points unless you ask.
 
@@ -1308,6 +1311,8 @@ Exchange records contain the prompts you sent; you can keep them out of Git with
 ---
 
 ## 7. Safety model
+
+What the skills run, send, and store is summarized in the README section "What It Runs, Sends, and Stores" and in [PRIVACY.md](PRIVACY.md).
 
 | Area | What the skills do |
 |---|---|

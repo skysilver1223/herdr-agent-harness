@@ -18,7 +18,7 @@ Run commands where the user can see them. You open a pane beside your own sessio
 
 ## Ground Rules
 
-- **Your own permission checks cannot see inside the pane.** They see `tmux send-keys` or `herdr pane run`, not the command it carries. Apply the rules below yourself, and never use a pane to run something that your own rules or the user would refuse.
+- **Your own permission checks cannot see inside the pane.** They see `tmux send-keys` or `herdr pane run`, not the command it carries. Apply the rules below yourself, and never use a pane to run something that your own rules or the user would refuse. Never add `tmux send-keys` or `herdr pane run` to an allow list, and do not suggest it.
 - **Local pane:** read-only commands (see below) may run directly. Anything that changes state needs explicit approval first: show the exact command and the pane, then wait. An approval covers that exact command in that pane for the rest of the session (for example rerunning `npm test`); any other command needs its own approval. When unsure, ask.
 - **Remote pane:** every command needs approval, read-only ones and repeats of an approved command included. Before each command, re-check which host the pane is on and show it with the command (see step 3).
 - **Never type secrets:** passwords, passphrases, one-time codes, tokens, or private keys. When the pane asks for one, stop and ask the user to type it in the pane.

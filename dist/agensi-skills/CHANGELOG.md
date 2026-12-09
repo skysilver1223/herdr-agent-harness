@@ -9,6 +9,7 @@ First public release.
 - `cross-agent-relay`: capability registry for Claude Code, Codex CLI, agy, Gemini CLI, GitHub Copilot CLI, and Grok Build with read-only run commands; delegation after approval and a secret scan; a content-snapshot read-only check; cross-checks of up to 6 calls; manual and pane relays for capabilities that exist only in interactive sessions.
 - `shared-terminal`: a tmux or Herdr pane beside the agent, local or over SSH, with end markers that report exit code and host, a pending-input check, and approval rules that are stricter on remote hosts.
 - `spec-plan-work-review-kit`: `workflow-guide`, `workflow-spec`, `workflow-plan`, `workflow-work`. File-driven SPEC, Task contracts with statuses and history, two user-approved commit points, worktrees for parallel Tasks, and blocked and handover paths.
-- Claude Code plugin `agent-workflow-skills` with a marketplace file.
+- Claude Code plugin `agent-workflow-skills` with a marketplace file, an icon, and directory listing links (documentation, support, privacy).
+- `MANUAL.md` (full manual) and `PRIVACY.md` (what the skills run, send, and store).
 
 Every skill went through independent reviews that walked its routines end to end in scratch repositories; the findings were fixed before release.

@@ -93,7 +93,7 @@ The user restored the file, approved the restart, and typed the sudo password in
 
 ## Safety Notes
 
-- Keys sent to a pane bypass your agent's own command approval: its permission checks see `tmux send-keys`, not the command inside. That is why the skill carries its own approval rules, and why the remote rules are stricter.
+- Your agent's permission rules see `tmux send-keys` (or `herdr pane run`), not the command inside it, so rules that allow or deny specific commands do not apply to pane commands. Keep `tmux send-keys` and `herdr pane run` out of your allow list, so your agent's permission prompt still shows you every pane command. The skill also applies its own approval rules, which are stricter on remote hosts.
 - Commands appear in the pane's history and in the user's shell history on that host, as if you typed them.
 - Keep the pane free of secrets you do not want the agent to read: anything visible in the pane can be read back.
 - Do not leave half-typed text at the pane's prompt: the agent checks for it and waits, but text typed while its command is being sent can still join that command.

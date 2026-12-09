@@ -1,7 +1,7 @@
 ---
 name: workflow-guide
 version: 1.0.0
-description: Coordinates a file-driven, multi-agent development workflow without any CLI or runtime. Reads the project's .harness files to tell where the work stands and which step comes next (spec, plan, work, review, handover), keeps each Task's status and history in its YAML file, and stops for the user only at real decision points (SPEC approval, plan approval, Task completion). Uses the companion skills workflow-spec, workflow-plan, workflow-work, intent-driven-code-review, and safe-agent-handover. Use when the user asks to start or continue a project with this workflow, asks what to do next or where the project stands, or wants one agent to implement and another to review with evidence.
+description: Coordinates a file-driven, multi-agent development workflow without any CLI or runtime. Reads the project's .harness files to tell where the work stands and which step comes next (spec, plan, work, review, handover), keeps each Task's status and history in its YAML file, and stops for the user only at real decision points (SPEC approval, plan approval, Task completion). Uses the companion skills workflow-spec, workflow-plan, workflow-work, intent-driven-code-review, and safe-agent-handover. Use when the user asks to set up, start, or continue a project with this workflow, asks what to do next or where the project stands, or wants one agent to implement and another to review with evidence.
 license: MIT
 compatibility: Claude Code, Cursor, GitHub Copilot, Codex CLI, and any agent supporting SKILL.md in a Git repository
 ---
@@ -44,7 +44,7 @@ A small, strict development workflow that runs on files: an approved SPEC, a pla
 | `.harness/reviews/<task>-review-<N>.md` | review verdict | from `intent-driven-code-review` |
 | `.harness/handovers/<task>-handover-<N>.md` | stop and resume | from `safe-agent-handover` |
 
-To set up a new project, copy `templates/AGENTS-template.md` from this skill to `AGENTS.md` (or add it to `CLAUDE.md`) and fill it in.
+**Setting up a project** (also when the skills came from a plugin, which leaves no copy in the project): copy `templates/AGENTS-template.md` from this skill's folder to `AGENTS.md` (or merge it into an existing `AGENTS.md` or `CLAUDE.md`), fill it in with the user (project name, goal, default worker and reviewer, review focus), and propose the setup commit of `AGENTS.md` plus any skill folders copied into the project.
 
 ## Task Status
 
@@ -83,7 +83,7 @@ A Task's work stays uncommitted until the user confirms it `done`. Apart from th
 
 Read the files, then take the first step that applies:
 
-1. No `.harness/SPEC.md`, or its approval says `draft`: run `workflow-spec`.
+1. No `AGENTS.md` (or `CLAUDE.md`) section for this workflow: offer to set the project up (see above). Then, with no `.harness/SPEC.md`, or one whose approval says `draft`: run `workflow-spec`.
 2. SPEC approved and no milestone is open (none planned yet, or the last one is closed): run `workflow-plan` for the next milestone.
 3. Tasks of the open milestone are `draft`: if a Task's newest `history` note starts with `revise:`, run `workflow-plan` to revise that Task first (the planner then appends a `revised:` line). Then show the plan table and ask for approval with `workflow-plan` steps 8 and 9; do not plan the rest again. After approval, propose the plan commit.
 4. A Task is `blocked`, or `in_progress` while its worker has stopped (a BLOCKED report or a handover newer than its last `history` line): set `blocked` if needed, show the user the reason and the handover's Next Single Action, and ask how to continue (see Leaving `blocked`).

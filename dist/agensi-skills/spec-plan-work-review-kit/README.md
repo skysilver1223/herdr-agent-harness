@@ -75,8 +75,9 @@ cp -r intent-driven-code-review safe-agent-handover .claude/skills/
 # Check `git status` first: the commit also takes anything already staged. Use your agent's skills folder,
 # for example .agents/skills instead of .claude/skills.
 git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit"
-# Installed as the Claude Code plugin instead? Skip the copies: take AGENTS-template.md from
-# spec-plan-work-review-kit/workflow-guide/templates/ in your copy of the collection, and commit only AGENTS.md
+# Installed as the Claude Code plugin instead? Skip the copies and ask your agent:
+#   "Set up this project for the spec-plan-work-review workflow."
+# workflow-guide copies AGENTS-template.md from its own folder and proposes committing AGENTS.md
 ```
 
 ## Trigger Prompts

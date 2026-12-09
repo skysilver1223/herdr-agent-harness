@@ -10,15 +10,54 @@ Eight skills for getting reliable work out of AI coding agents, alone or several
 | `shared-terminal` | Runs commands in a tmux pane beside the agent, locally or over SSH, so you watch every command and its output and approve anything that changes state. |
 | `spec-plan-work-review-kit/` | `workflow-guide`, `workflow-spec`, `workflow-plan`, `workflow-work`: an approved SPEC, small Task contracts, one worker per Task, evidence for every criterion, and an independent review. |
 
+## Example Prompts
+
+```text
+Review the branch feat/csv-export against .harness/intents/task-007-intent.md.
+```
+
+```text
+We're near the usage limit. Write a handover so another agent can pick this up.
+```
+
+```text
+Ask Codex to research the current rate limits of the payments API, then cross-check
+its answer with a second agent before we change our retry settings.
+```
+
+```text
+Open a shared terminal, SSH to web-01, and help me find why the API service keeps restarting.
+```
+
+```text
+Set up this project for the spec-plan-work-review workflow, then let's write the SPEC.
+```
+
+## What It Runs, Sends, and Stores
+
+- **No hooks, MCP servers, scripts, background processes, or telemetry.** The plugin is Markdown and YAML instructions with templates. Everything happens through your agent, in your conversation.
+- **Files:** the skills write only under `.harness/` in your project (reviews, handovers, Task files, reports, exchange and terminal records), plus `AGENTS.md` when you set up the workflow kit. Commits happen only when you agree.
+- **Commands your agent runs:** Git commands (read-only except commits you approve), your project's own test and build commands when a review re-runs a claimed check, tmux or Herdr commands for the shared pane, and `ssh <host>` only for a host you name and approve.
+- **Data that leaves your machine:** only when you approve it.
+  - `cross-agent-relay` sends a prompt to another agent CLI you have installed and approved for that call, under your own account with that vendor. For example, Codex CLI sends to OpenAI, agy and Gemini CLI send to Google, and GitHub Copilot CLI sends to GitHub. Each prompt is scanned for secrets first and recorded under `.harness/exchanges/`.
+  - `shared-terminal` sends the commands you approve to the host you named.
+  - Nothing else is sent anywhere.
+- **Permissions:** the skills never change your agent's permission settings and never use flags that bypass or auto-approve permissions. The non-interactive commands they use for other agents pair "don't ask" modes with read-only sandboxes, tool allow lists, or deny rules, so anything not allowed is refused rather than approved. Commands for the shared pane are sent as `tmux send-keys` or `herdr pane run`. Keep those out of your allow list, so your agent's permission prompt still shows you each one.
+
+See [PRIVACY.md](PRIVACY.md) for details.
+
 ## Install as a Claude Code Plugin
 
 ```bash
-# From a local copy of this folder (its .claude-plugin/ holds the marketplace file)
-claude plugin marketplace add <path-to>/agensi-skills
+# From GitHub
+claude plugin marketplace add skysilver1223/agent-workflow-skills
 claude plugin install agent-workflow-skills@agent-workflow-skills
+
+# Or from a local copy of this repository
+claude plugin marketplace add <path-to-this-folder>
 ```
 
-`claude plugin marketplace add <owner>/<repo>` finds a marketplace only at the repository root (`.claude-plugin/marketplace.json`). To install straight from GitHub, publish this folder as the root of its own repository.
+After a plugin install, set a project up by asking your agent (for example "Set up this project for the spec-plan-work-review workflow"); the skills copy their templates from their own folders.
 
 ## Install by Copying
 
@@ -29,6 +68,10 @@ Copy the skill folders you want into your agent's skills directory (for example 
 - [MANUAL.md](MANUAL.md): the full manual: installation for each agent, every skill's procedure, files, safety rules, and troubleshooting.
 - [CHANGELOG.md](CHANGELOG.md): version history.
 - Each skill folder has its own README with examples.
+
+## Support
+
+Report problems and ask questions in the issue tracker: https://github.com/skysilver1223/agent-workflow-skills/issues
 
 ## Origin
 

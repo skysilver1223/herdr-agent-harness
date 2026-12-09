@@ -53,7 +53,7 @@ cp -r cross-agent-relay .claude/skills/
 
 # Set up the registry, then edit it: enable the agents you have, check flags for your versions
 mkdir -p .harness
-cp .claude/skills/cross-agent-relay/agents.example.yaml .harness/agents.yaml   # plugin install: copy it from your copy of the collection
+cp .claude/skills/cross-agent-relay/agents.example.yaml .harness/agents.yaml   # plugin install: ask "Set up cross-agent-relay in this project" instead
 
 # Optional: keep exchange records (they contain prompts) out of Git
 echo ".harness/exchanges/" >> .gitignore
