@@ -45,7 +45,7 @@ plan_approval:
   approved_by: ''
   approved_at: ''
   user_words: ''
-  commit: ''
+# The plan commit is found with: git log --grep 'plan: <milestone> approved'. Never write hashes into this file.
 
 # Filled in when the user confirms completion.
 completion:

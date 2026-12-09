@@ -12,8 +12,8 @@ This project uses a file-driven workflow (spec, plan, work, review). Several age
 |---|---|---|
 | Interviewer | workflow-spec | `.harness/SPEC.md`, `.harness/references/` |
 | Planner | workflow-plan | `.harness/MILESTONES.md`, `.harness/BACKLOG.md`, `.harness/tasks/`, `.harness/intents/` |
-| Coordinator | workflow-guide | Task `status` and `history` |
-| Worker | workflow-work | the Task's `write_scope` and one attempt report |
+| Coordinator | workflow-guide | Task `status` and `history`, the plan and done commits (with the user's agreement) |
+| Worker | workflow-work | the Task's `write_scope`, its `status` and `history`, and one attempt report |
 | Reviewer | intent-driven-code-review | one review file |
 | Anyone who must stop | safe-agent-handover | `.harness/handovers/` |
 
@@ -24,7 +24,7 @@ This project uses a file-driven workflow (spec, plan, work, review). Several age
 - Workers and reviewers do not make user decisions: SPEC approval, plan approval, completion, and lowering review independence belong to the user.
 - Do not switch your model in the middle of a Task. Assignments live in the Task file.
 - One Task per checkout at a time; parallel Tasks use separate Git worktrees.
-- Commit a Task only after the user confirms it done and agrees to the commit.
+- Commits only with the user's agreement: the plan commit after plan approval, and one commit per Task after the user confirms it done. No other commits unless the user asks.
 - Never edit earlier `history` lines, reports, or reviews; add new ones.
 - Keep secrets out of prompts, files, and outputs. Deploying, deleting, and writing to external systems need the user's approval.
 - New requests from the user go to `.harness/BACKLOG.md` first.

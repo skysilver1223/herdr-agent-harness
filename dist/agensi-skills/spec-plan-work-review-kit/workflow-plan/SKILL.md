@@ -42,7 +42,7 @@ Turn the approved SPEC into the next milestone of Task contracts that a worker c
    - Tasks that may run in parallel have no overlapping `write_scope`.
    - Every intent has a Not section and no open question left unanswered, and its Write Scope (apart from the standing records line) and Acceptance Criteria match the Task file.
 8. **Ask for plan approval** with one table: Task, purpose, worker / reviewer, tier, acceptance criteria summary, dependencies.
-9. **When the user approves explicitly** (whichever agent asked, including `workflow-guide`), set each approved Task to `status: approved`, fill `plan_approval` (who, when, the user's words, and the commit if the plan files were committed), and add a `history` line. Without explicit approval, change nothing.
+9. **When the user approves explicitly** (whichever agent asked, including `workflow-guide`), set each approved Task to `status: approved`, fill `plan_approval` (who, when, the user's words), and add a `history` line. Then propose the plan commit: everything under `.harness/` with the message `plan: <milestone> approved`, made only if the user agrees and before any Task starts. Without explicit approval, change nothing.
 
 ## Ground Rules
 

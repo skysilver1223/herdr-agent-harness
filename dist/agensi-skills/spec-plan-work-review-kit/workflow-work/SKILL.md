@@ -16,17 +16,19 @@ Do one Task, prove it with evidence, and hand it to review. A reviewer will re-r
 - The newest handover for the Task in `.harness/handovers/`, if it is newer than your last attempt report: resume from it as `safe-agent-handover` describes.
 - Its intent `.harness/intents/<task>-intent.md`: always read Not, Constraints, Invariants, and Open Questions.
 - The relevant part of `.harness/SPEC.md`, and the files under `inputs`.
-- For a new attempt: the latest review in `.harness/reviews/` and your previous attempt report.
+- For a new attempt: the latest review in `.harness/reviews/` and your previous attempt report. If the user declined `done`, their reason in the Task's newest `history` line is the change request.
 
 ## Procedure
 
-1. **Check that you may start.** If the status or dependencies are not right, the intent has an unanswered open question, the intent and Task contradict each other, or the checkout holds uncommitted changes of another Task (use a separate Git worktree), do not implement: write an attempt report with `Result: BLOCKED, Reason: ...`, set `status: blocked` with a `history` line pointing to it, and stop.
-2. **Set `status: in_progress`** and add a `history` line (time, status, you, attempt number). Note the base commit (`git rev-parse --short HEAD`) for the report: the reviewer reviews from there.
+1. **Check that you may start.**
+   - Not ready: the status is not `approved` or `changes_requested`, a dependency is not `done`, or the checkout holds uncommitted changes of another Task. Change no file; tell the user `Result: BLOCKED, Reason: ...` and stop.
+   - Needs a user decision: the intent has an unanswered open question, or the intent and Task contradict each other. Write an attempt report with `Result: BLOCKED, Reason: ...`, set `status: blocked` with a `history` line pointing to it, and stop.
+2. **Set `status: in_progress`** and add a `history` line (time, status, you, attempt number). Note the base commit (`git rev-parse --short HEAD`) for the report: the reviewer reviews from there. When resuming from a handover, do its Next Single Action now, before anything else; the attempt still gets the next attempt number.
 3. **Address the previous round first** if there is one: every change request in the latest review. Do not repeat an approach that already failed.
 4. **Change only paths inside `write_scope`.** Besides the write scope you may change only this Task's records: its Task file (`status` and `history`) and your attempt report. If the work needs a change elsewhere, stop: write a BLOCKED report and set `status: blocked`. Never touch what the intent's Not section excludes, even inside the write scope.
 5. **Run every `type: command` criterion yourself**, plus the related regression tests. When one fails, fix the cause and run it again. For `manual-review` criteria, do the check and record what you observed.
 6. **Write the attempt report** to `.harness/reports/<task>-attempt-<N>.md` from `templates/attempt-report-template.md`, where `N` is the next attempt number. List every criterion ID. Replace secrets, tokens, and personal data in output with `***REDACTED***`.
-7. **Set `status: submitted`** and add a `history` line pointing to the report. Do not commit unless the user asks, and do not mark the Task accepted or done: review and the user decide that.
+7. **Set `status: submitted`** and add a `history` line pointing to the report. Do not commit unless the user asks (the coordinator commits after `done`), and do not mark the Task accepted or done: review and the user decide that.
 
 ## When to Stop
 

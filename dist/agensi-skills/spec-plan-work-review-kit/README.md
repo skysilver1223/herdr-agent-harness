@@ -18,7 +18,7 @@ AI agents are fast, but left alone they drift: they start coding before the goal
 ```text
 workflow-spec ──> SPEC approved by you
       │
-workflow-plan ──> Tasks (draft) ──> plan approved by you ──> approved
+workflow-plan ──> Tasks (draft) ──> plan approved by you ──> approved ──> plan commit (with your OK)
       │
 workflow-work ──> in_progress ──> submitted (attempt report with evidence)
       │
@@ -69,7 +69,7 @@ mkdir -p .claude/skills
 cp -r spec-plan-work-review-kit/workflow-* .claude/skills/
 cp -r intent-driven-code-review safe-agent-handover .claude/skills/
 # Project instructions for every agent
-cp -n .claude/skills/workflow-guide/templates/AGENTS-template.md AGENTS.md   # merge by hand if AGENTS.md exists
+[ -e AGENTS.md ] || cp .claude/skills/workflow-guide/templates/AGENTS-template.md AGENTS.md   # merge by hand if it exists
 ```
 
 ## Trigger Prompts
@@ -115,7 +115,6 @@ plan_approval:
   approved_by: user
   approved_at: '2026-12-09T15:40'
   user_words: 'Approved, go ahead'
-  commit: 7c1e2ad
 history:
   - {at: '2026-12-09T15:12', status: draft, by: 'planner (Claude Code)', note: 'created'}
   - {at: '2026-12-09T15:40', status: approved, by: 'planner (Claude Code)', note: 'plan approved by user'}

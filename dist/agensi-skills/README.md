@@ -1,6 +1,6 @@
 # Agent Workflow Skills
 
-Eight skills for getting reliable work out of AI coding agents, alone or several at once: four standalone skills and a four-skill workflow kit. Each skill is a folder with a `SKILL.md`, templates, and an MIT license; each standalone skill and the kit come with a README. They work in Claude Code, Codex CLI, GitHub Copilot, Cursor/Grok Build, and any agent that reads `SKILL.md` in a Git repository, and they need no runtime or extra dependencies.
+Eight skills for getting reliable work out of AI coding agents, alone or several at once: four standalone skills and a four-skill workflow kit. Each skill is a folder with a `SKILL.md`, templates, and an MIT license; each standalone skill and the kit come with a README. They work in Claude Code, Codex CLI, GitHub Copilot, Cursor/Grok Build, and any agent that reads `SKILL.md` in a Git repository, and they need no runtime of their own: `cross-agent-relay` uses the agent CLIs you already have, and `shared-terminal` needs tmux (or Herdr).
 
 | Skill | What it does |
 |---|---|
