@@ -4,8 +4,11 @@
   "version": "1.0.0",
   "description": "Skills for working with AI coding agents safely: intent-driven code review, safe handover between agents, read-only delegation and cross-checking across agent CLIs, a shared terminal pane you can watch, and a file-driven spec-plan-work-review workflow.",
   "author": {
-    "name": "skysilver1223"
+    "name": "skysilver1223",
+    "url": "https://github.com/skysilver1223"
   },
+  "homepage": "https://github.com/skysilver1223/herdr-agent-harness",
+  "repository": "https://github.com/skysilver1223/herdr-agent-harness",
   "license": "MIT",
   "keywords": [
     "code-review",

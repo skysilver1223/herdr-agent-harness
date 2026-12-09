@@ -24,6 +24,7 @@ workflow-work ──> in_progress ──> submitted (attempt report with evidenc
       │
 intent-driven-code-review ──> APPROVED ──> accepted ──> done (confirmed by you) ──> commit (with your OK)
                          └──> CHANGES_REQUESTED ──> changes_requested ──> next attempt
+accepted ──> you decline done (with a reason) ──> changes_requested ──> next attempt
 blocked (BLOCKED report or handover) ──> you decide ──> approved (resume) or draft (re-plan)
 safe-agent-handover: at any point an agent must stop
 workflow-guide: tells you where things stand and what comes next
@@ -70,6 +71,12 @@ cp -r spec-plan-work-review-kit/workflow-* .claude/skills/
 cp -r intent-driven-code-review safe-agent-handover .claude/skills/
 # Project instructions for every agent
 [ -e AGENTS.md ] || cp .claude/skills/workflow-guide/templates/AGENTS-template.md AGENTS.md   # merge by hand if it exists
+# Commit the setup so reviews do not see it as part of a Task (or let the first plan commit include it).
+# Check `git status` first: the commit also takes anything already staged. Use your agent's skills folder,
+# for example .agents/skills instead of .claude/skills.
+git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit"
+# Installed as the Claude Code plugin instead? Skip the copies: take AGENTS-template.md from
+# spec-plan-work-review-kit/workflow-guide/templates/ in your copy of the collection, and commit only AGENTS.md
 ```
 
 ## Trigger Prompts
@@ -127,7 +134,7 @@ history:
 
 ## Origin
 
-Extracted from the herdr-agent-harness project, where a command-line harness enforces this workflow. This kit keeps the contracts and rules and drops the runtime, so any agent can follow it with files alone.
+Originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness), where a command-line harness enforces this workflow. This kit keeps the contracts and rules and drops the runtime, so any agent can follow it with files alone.
 
 ## License
 

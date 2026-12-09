@@ -95,17 +95,18 @@ agents:
     # session, /browser read a YouTube page; no approval prompt, no file changed in the repository.
     # --mode plan at startup was not itself tested: check the mode line before sending.
     interactive_source: user_observed
+    # Prompt line for a pane relay: /browser Read <prompt file> and follow it.
     read_only: {how: "plan mode plus deny rules; with agy 1.5.14 (2026-12-09) the deny rules blocked a file write and a shell command while reads worked. The docs do not promise this, so keep the post-run Git check", source: user_observed}
     strengths:
       - {tag: google_search, note: "search_web is grounded in Google Search; works with the run command below (agy 1.5.14)", source: user_observed}
       - {tag: long_context, note: "up to 512K tokens with Gemini 4 Neon", source: docs}
     manual:
-      - {tag: url_read, note: "interactive sessions only. With agy 1.5.27 /browser works in plan mode (with 1.5.14 it did not). /browser runs a browser subagent that drives Chrome through DevTools: it needs a running Chrome with remote debugging enabled (chrome://inspect/#remote-debugging); observed working with agy 1.5.14 and Chrome 159 (2026-12-09)", source: user_observed}
-      - {tag: youtube, note: "with /browser it read a YouTube page: player length, upload date, channel, the transcript panel, and video frames; no audio (agy 1.5.14, Chrome 159, 2026-12-09)", source: user_observed}
+      - {tag: url_read, note: "interactive sessions only. With agy 1.5.27 /browser works in plan mode (a 1.5.14 attempt that used /plan without /browser found no browser tool). /browser runs a browser subagent that drives Chrome through DevTools: it needs a running Chrome with remote debugging enabled (chrome://inspect/#remote-debugging); observed working with agy 1.5.14 and Chrome 159 (2026-12-09)", source: user_observed}
+      - {tag: youtube, note: "with /browser it read a YouTube page: player length, upload date, channel, the transcript panel, and video frames; no audio (agy 1.5.14 outside plan mode, Chrome 159; again with agy 1.5.27 in plan mode; 2026-12-09)", source: user_observed}
       - {tag: video_input, note: "video files can be pasted in interactive sessions", source: docs}
     limits:
       - "agy -p may default to auto mode, which approves edits (on one account auto was unavailable and it used the default mode): never call it without the read-only flags"
-      - "Interactive sessions start in auto mode (agy 1.5.27: edits and safe commands auto-approved); the Shift+Tab cycle offers auto, plan, and accept-edits only. Switch to plan mode before a manual or pane relay"
+      - "Started without --mode plan, interactive sessions open in auto mode (agy 1.5.27: edits and safe commands auto-approved); the Shift+Tab cycle offers auto, plan, and accept-edits only. Switch to plan mode before a manual or pane relay"
       - "The /browser subagent saves a screen recording (several MB) under ~/.gemini/antigravity-cli/brain/<session>/, outside the repository"
       - "edit_file(*) in the deny list was accepted at startup (agy 1.5.27); whether it is enforced is not tested"
       - "search_web worked in a -p run with these settings and needed no extra rule (agy 1.5.14, 2026-12-09)"
@@ -122,7 +123,7 @@ agents:
     enabled: false
     run: >-
       gemini -p "Follow the task in the input above."
-      --approval-mode default -o text < {prompt_file}
+      --approval-mode default -o text < "{prompt_file}"
     read_only: {how: "non-interactive runs deny anything that needs approval; never use plan mode non-interactively", source: docs}
     strengths:
       - {tag: google_search, note: "google_web_search returns a summary with source links", source: docs}
@@ -137,7 +138,7 @@ agents:
     binary: copilot
     enabled: true
     run: >-
-      copilot -p "$(cat {prompt_file})" -s --no-ask-user
+      copilot -p "$(cat "{prompt_file}")" -s --no-ask-user
       --available-tools='view,grep,glob,web_fetch'
       --deny-tool=write
     read_only: {how: "tool allow-list plus write denial; unapproved requests are denied when unattended", source: docs}
@@ -163,7 +164,7 @@ agents:
     read_only: {how: "dontAsk plus read allow rules plus read-only sandbox", source: docs}
     strengths:
       - {tag: multi_vendor_models, note: "Anthropic, OpenAI, Google, and Grok models", source: docs}
-      - {tag: web_search, note: "web_search tool; web_fetch is off by default. The run command below allows only Read and Grep: add the web tool's allow rule for research calls", source: docs}
+      - {tag: live_web_search, note: "web_search tool; web_fetch is off by default. The run command below allows only Read and Grep: add the web tool's allow rule for research calls", source: docs}
     limits:
       - "Whether the read-only sandbox also blocks the built-in web tools is not documented"
     usage_check: "/usage in an interactive session"

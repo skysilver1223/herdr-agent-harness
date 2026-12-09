@@ -166,12 +166,12 @@ Result: SUCCESS, Verdict: CHANGES_REQUESTED
 ## Customize
 
 - **Project-specific checks:** copy the policy to `.harness/policies/review-policy.yaml` and add items to `project_focus`.
-- **Require a reviewer from a different vendor:** set `independence.enforcement: block`. The review then stops with `BLOCKED` when the reviewer is from the same vendor as the author, or the author is unknown. The default `warn` only records the review level.
+- **Require a reviewer from a different vendor:** set `review.independence.enforcement: block`. The review then stops with `BLOCKED` when the reviewer is from the same vendor as the author, or the author is unknown. The default `warn` only records the review level.
 - **Different folders:** name them in your prompt, for example "write the review to docs/reviews/".
 
 ## Origin
 
-Extracted from the herdr-agent-harness project and rewritten to run without its CLI or terminal multiplexer: plain Git plus Markdown and YAML files.
+Originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness) and rewritten to run without its CLI or terminal multiplexer: plain Git plus Markdown and YAML files.
 
 ## License
 

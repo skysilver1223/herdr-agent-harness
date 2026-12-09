@@ -70,7 +70,7 @@
 
 ## Resume Checklist (for the next worker)
 
-- [ ] `git rev-parse --short HEAD` prints `{{HEAD_COMMIT}}`
-- [ ] `git status --short -uall` matches section 2
+- [ ] `git rev-parse HEAD` prints `{{HEAD_COMMIT}}`
+- [ ] `git status --short -uall` matches section 2 (ignore files in the handover folder)
 - [ ] Read the intent document, if one is listed
 - [ ] Do the Next Single Action before anything else

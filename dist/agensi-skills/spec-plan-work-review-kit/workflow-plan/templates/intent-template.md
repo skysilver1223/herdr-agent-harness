@@ -30,7 +30,7 @@
 
 - `{{PATH}}`
 
-Always allowed in addition, as this Task's own records: `.harness/tasks/{{TASK_ID}}.yaml` (`status` and `history` only), `.harness/reports/{{TASK_ID}}-attempt-*.md`, `.harness/reviews/{{TASK_ID}}-review-*.md`, `.harness/handovers/{{TASK_ID}}-handover-*.md`. Changes to `.harness/BACKLOG.md` and `.harness/MILESTONES.md` are workflow bookkeeping and are ignored in review.
+Always allowed in addition, as this Task's own records: `.harness/tasks/{{TASK_ID}}.yaml` (`status`, `history`, `plan_approval`, `completion`, and `worker` or `reviewer` when the user reassigns), `.harness/reports/{{TASK_ID}}-attempt-*.md`, `.harness/reviews/{{TASK_ID}}-review-*.md`, `.harness/handovers/{{TASK_ID}}-handover-*.md`, `.harness/exchanges/{{TASK_ID}}-*`, `.harness/terminal/{{TASK_ID}}-session-*`. Changes to `.harness/BACKLOG.md` and `.harness/MILESTONES.md` are workflow bookkeeping and are ignored in review.
 
 ## Not
 

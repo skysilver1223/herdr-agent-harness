@@ -101,7 +101,7 @@ The agent saw a usage warning while building a CSV export, so it handed over bef
 
 - Not finished yet: dates are written in local time instead of ISO 8601 UTC (AC-003);
   the README section for the export endpoint is not written (AC-004).
-- Branch and HEAD: `feat/csv-export` at `a71c9e2`
+- Branch and HEAD: `feat/csv-export` at `a71c9e2f04b6d1c8e93a57b20d4f6e18c9a3b7d5`
 
 `git status --short -uall`
 
@@ -159,7 +159,7 @@ Tests: 1 failed, 7 passed, 8 total
 
 ## Resume Checklist (for the next worker)
 
-- [ ] `git rev-parse --short HEAD` prints `a71c9e2`
+- [ ] `git rev-parse HEAD` prints `a71c9e2f04b6d1c8e93a57b20d4f6e18c9a3b7d5`
 - [ ] `git status --short -uall` matches section 2
 - [ ] Read the intent document, if one is listed
 - [ ] Do the Next Single Action before anything else
@@ -177,7 +177,7 @@ Result: SUCCESS, Handover complete (reason: quota_exhausted)
 
 ## Origin
 
-Extracted from the herdr-agent-harness project and rewritten to run without its CLI or terminal multiplexer: plain Git plus Markdown files.
+Originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness) and rewritten to run without its CLI or terminal multiplexer: plain Git plus Markdown files.
 
 ## License
 

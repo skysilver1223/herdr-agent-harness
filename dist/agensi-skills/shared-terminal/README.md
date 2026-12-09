@@ -89,7 +89,7 @@ Agent: It exits on start with "DATABASE_URL is not set". The unit file loads
        I will not run this until you approve it, and the sudo password, if asked, is yours to type.
 ```
 
-The user restored the file, approved the restart, and typed the sudo password in the pane. The agent confirmed `curl -sI http://127.0.0.1:8080/health` returned 200 and wrote `.harness/terminal/site-502-session-1.md`, because the session changed a remote host.
+The user restored the file, approved the restart, and typed the sudo password in the pane. After one more approval, the agent confirmed `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/health` (a GET) printed 200 and wrote `.harness/terminal/site-502-session-1.md`, because the session changed a remote host.
 
 ## Safety Notes
 
@@ -105,7 +105,7 @@ The user restored the file, approved the restart, and typed the sudo password in
 
 ## Origin
 
-Extracted from the herdr-agent-harness project, where agents open Herdr panes beside themselves to run and read commands. This skill keeps that workflow and adds tmux, so it works without Herdr.
+Originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness), where agents open Herdr panes beside themselves to run and read commands. This skill keeps that workflow and adds tmux, so it works without Herdr.
 
 ## License
 

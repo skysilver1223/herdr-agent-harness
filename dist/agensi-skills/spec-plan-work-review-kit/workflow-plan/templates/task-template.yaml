@@ -45,7 +45,8 @@ plan_approval:
   approved_by: ''
   approved_at: ''
   user_words: ''
-# The plan commit is found with: git log --grep 'plan: <milestone> approved'. Never write hashes into this file.
+# Find this Task's plan commit (run from the repository root of the Task's checkout) with: git log -1 --format=%h --grep 'plan: <milestone> approved' -- .harness/tasks/<task>.yaml
+# Never write commit hashes into this file.
 
 # Filled in when the user confirms completion.
 completion:

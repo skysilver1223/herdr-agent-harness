@@ -13,8 +13,8 @@ Eight skills for getting reliable work out of AI coding agents, alone or several
 ## Install as a Claude Code Plugin
 
 ```bash
-# From a local copy of this folder (the marketplace file is in .claude-plugin/ here)
-claude plugin marketplace add ./agensi-skills
+# From a local copy of this folder (its .claude-plugin/ holds the marketplace file)
+claude plugin marketplace add <path-to>/agensi-skills
 claude plugin install agent-workflow-skills@agent-workflow-skills
 ```
 
@@ -23,6 +23,16 @@ claude plugin install agent-workflow-skills@agent-workflow-skills
 ## Install by Copying
 
 Copy the skill folders you want into your agent's skills directory (for example `.claude/skills/`, `.agents/skills/`, or `.github/skills/`). For the kit, copy the four `workflow-*` folders together with `intent-driven-code-review` and `safe-agent-handover`. Each skill's README lists the locations for every agent.
+
+## Documentation
+
+- [MANUAL.md](MANUAL.md): the full manual: installation for each agent, every skill's procedure, files, safety rules, and troubleshooting.
+- [CHANGELOG.md](CHANGELOG.md): version history.
+- Each skill folder has its own README with examples.
+
+## Origin
+
+These skills were originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness), an agent harness that runs Claude Code, Codex CLI, and other agents side by side in a terminal multiplexer with specs, task contracts, evidence, and cross-vendor review. They were rewritten to work on their own, without that harness's CLI.
 
 ## License
 
