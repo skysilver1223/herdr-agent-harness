@@ -50,35 +50,46 @@ To set up a new project, copy `templates/AGENTS-template.md` from this skill to 
 
 | Status | Meaning | Set by | When |
 |---|---|---|---|
-| `draft` | planned, not approved | planner | `workflow-plan` writes the Task |
-| `approved` | ready to start once dependencies are `done` | coordinator | only after the user approves the plan; record `plan_approval` |
+| `draft` | planned, not approved | planner | `workflow-plan` writes the Task, or its acceptance criteria change after approval |
+| `approved` | ready to start once dependencies are `done` | `workflow-plan` step 9 | only when the user approves the plan; record `plan_approval` |
 | `in_progress` | a worker is on it | worker | at the start of an attempt |
 | `submitted` | attempt report written, every command criterion run | worker | at the end of a successful attempt |
-| `changes_requested` | the review asked for changes | coordinator | after reading a CHANGES_REQUESTED review |
-| `accepted` | the review approved it | coordinator | after reading an APPROVED review |
+| `changes_requested` | the review asked for changes | coordinator | after a CHANGES_REQUESTED review, or when the user declines `done` |
+| `accepted` | the review approved it | coordinator | after an APPROVED review |
 | `done` | the user confirmed completion | coordinator | only when the user says so; record `completion` |
-| `blocked` | cannot continue | worker or coordinator | BLOCKED report or handover |
+| `blocked` | cannot continue | worker, or coordinator if the worker stopped without setting it | BLOCKED report or handover |
 
 Every change appends one line to the Task's `history`: time, new status, who, and a short note (report, review, or handover path). Never edit earlier history lines. If a Task's acceptance criteria change after plan approval, set it back to `draft` and ask for approval again.
+
+**Leaving `blocked`.** Only the user decides how a blocked Task continues: answer the open question, change the plan, or name another worker. Record their words in `history`, then set `approved` (the worker starts again, resuming from the newest handover if there is one) or `draft` (`workflow-plan` revises the Task and asks for approval again).
+
+## Checkouts, Records, and Commits
+
+- **One Task per checkout at a time.** Start a Task only when no other Task has uncommitted changes in that checkout. Run Tasks in parallel only in separate Git worktrees, one per Task (`git worktree add ../<task> -b <task>`).
+- **A Task's own records may change besides its `write_scope`:** its Task file (`status` and `history` only), `.harness/reports/<task>-attempt-*.md`, `.harness/reviews/<task>-review-*.md`, and `.harness/handovers/<task>-handover-*.md`. The intent template lists them, so a reviewer does not count them as scope violations.
+- **Review range:** from the base commit recorded in the attempt report to the working tree.
+- **Commit after `done`**, with the user's agreement: the Task's changed files and records in one commit, by the coordinator or the user. Add the commit to the last `history` line. Agents never commit before that unless the user asks.
 
 ## Procedure: Where Are We?
 
 Read the files, then take the first step that applies:
 
 1. No `.harness/SPEC.md`, or its approval says `draft`: run `workflow-spec`.
-2. SPEC approved, but the current milestone has no approved Tasks: run `workflow-plan`.
-3. A Task is `submitted`: have it reviewed with `intent-driven-code-review`, giving the reviewer the intent and the latest attempt report as the author's claims. Prefer a different vendor than the worker; with `cross-agent-relay` installed, that review can be delegated read-only. Then set `accepted` or `changes_requested` from the verdict.
-4. A Task is `changes_requested`: hand it back to its worker with the review path (`workflow-work` makes a new attempt).
-5. A Task is `approved` and all its dependencies are `done`: start it with its assigned worker (`workflow-work`). Tasks with no dependency between them and non-overlapping `write_scope` can run at the same time in separate sessions or Git worktrees.
-6. A Task is `accepted`: show the user the review verdict and evidence and ask whether to mark it `done`.
-7. Every Task of the milestone is `done`: report it and ask the user to close the milestone; then return to step 2 for the next one.
-8. A Task is `blocked`, or an agent is out of quota or context: use `safe-agent-handover`, then ask the user who continues.
+2. SPEC approved and no milestone is open (none planned yet, or the last one is closed): run `workflow-plan` for the next milestone.
+3. Tasks of the open milestone are `draft`: show the plan table and ask for approval with `workflow-plan` steps 8 and 9. Do not plan again.
+4. A Task is `blocked`, or `in_progress` while its worker has stopped (a BLOCKED report or a handover newer than its last `history` line): set `blocked` if needed, show the user the reason and the handover's Next Single Action, and ask how to continue (see Leaving `blocked`).
+5. A Task is `submitted`: have it reviewed with `intent-driven-code-review`. Give the reviewer the intent, the latest attempt report as the author's claims, and the range from the report's base commit to the working tree. Prefer a different vendor than the worker; with `cross-agent-relay` installed, that review can be delegated read-only. Then set `accepted` or `changes_requested` from the verdict.
+6. A Task is `changes_requested`: hand it back to its worker with the review path (`workflow-work` makes a new attempt).
+7. A Task is `approved`, all its dependencies are `done`, and no other Task has uncommitted changes in its checkout: start it with its assigned worker (`workflow-work`).
+8. A Task is `accepted`: if `plan_approval.commit` is set, confirm the acceptance criteria did not change since then (`git diff <commit> -- .harness/tasks/<task>.yaml`). Show the user the verdict and evidence and ask whether to mark it `done`. If yes, set `done`, record `completion`, and offer to commit. If no, record the user's reason, set `changes_requested`, and hand it back with that reason as the change request.
+9. Every Task of the milestone is `done`: report it and ask the user to close the milestone. When they do, fill its "Closed" column in `MILESTONES.md` (who, date), then return to step 2.
+10. Otherwise, Tasks are `in_progress` with their workers active: report and wait.
 
-Report where things stand in one short table (Task, status, worker, reviewer, next step) before acting, and stop at every user decision.
+An agent that runs out of quota or context sets its Task to `blocked` and uses `safe-agent-handover`; continue with step 4. Report where things stand in one short table (Task, status, worker, reviewer, next step) before acting, and stop at every user decision.
 
 ## Assigning Agents
 
-- Name the worker and the reviewer in each Task (tool and vendor, for example "Codex CLI (OpenAI)"). The workflow works with one agent, but a reviewer from a different vendor catches more; with one vendor, use a different model or at least a fresh session.
+- Name the worker and the reviewer in each Task (tool and vendor, for example "Codex CLI (OpenAI)"). The workflow works with one agent, but a reviewer from a different vendor catches more. With only one vendor, assign a different model, or at least a fresh session, and say so in the intent.
 - The user starts each agent in the project (another terminal, IDE window, or session) and tells it which skill and Task to run, for example: "Use workflow-work for task-003."
 - `shared-terminal`, if installed, lets you watch an agent's commands in a pane.
 

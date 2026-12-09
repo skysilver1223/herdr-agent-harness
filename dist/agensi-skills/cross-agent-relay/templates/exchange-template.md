@@ -29,7 +29,7 @@
 
 - Exit code: {{EXIT_CODE | n/a for a manual relay}}
 - Duration: {{SECONDS}} s
-- Read-only check (Git status before and after identical): {{YES | NO_WITH_DETAILS}}
+- Read-only check (content snapshot and modified-file scan show no change): {{YES | NO_WITH_DETAILS}}
 
 ## Output
 

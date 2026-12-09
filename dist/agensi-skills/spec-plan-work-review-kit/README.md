@@ -22,8 +22,9 @@ workflow-plan ──> Tasks (draft) ──> plan approved by you ──> approve
       │
 workflow-work ──> in_progress ──> submitted (attempt report with evidence)
       │
-intent-driven-code-review ──> APPROVED ──> accepted ──> done (confirmed by you)
+intent-driven-code-review ──> APPROVED ──> accepted ──> done (confirmed by you) ──> commit (with your OK)
                          └──> CHANGES_REQUESTED ──> changes_requested ──> next attempt
+blocked (BLOCKED report or handover) ──> you decide ──> approved (resume) or draft (re-plan)
 safe-agent-handover: at any point an agent must stop
 workflow-guide: tells you where things stand and what comes next
 ```
@@ -68,7 +69,7 @@ mkdir -p .claude/skills
 cp -r spec-plan-work-review-kit/workflow-* .claude/skills/
 cp -r intent-driven-code-review safe-agent-handover .claude/skills/
 # Project instructions for every agent
-cp .claude/skills/workflow-guide/templates/AGENTS-template.md AGENTS.md
+cp -n .claude/skills/workflow-guide/templates/AGENTS-template.md AGENTS.md   # merge by hand if AGENTS.md exists
 ```
 
 ## Trigger Prompts
@@ -117,7 +118,7 @@ plan_approval:
   commit: 7c1e2ad
 history:
   - {at: '2026-12-09T15:12', status: draft, by: 'planner (Claude Code)', note: 'created'}
-  - {at: '2026-12-09T15:40', status: approved, by: 'coordinator (Claude Code)', note: 'plan approved by user'}
+  - {at: '2026-12-09T15:40', status: approved, by: 'planner (Claude Code)', note: 'plan approved by user'}
 ```
 
 ## Works Well With

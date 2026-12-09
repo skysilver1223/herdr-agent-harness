@@ -1,6 +1,6 @@
 # Agent Workflow Skills
 
-Six skills for getting reliable work out of AI coding agents, alone or several at once. Each skill is a folder with a `SKILL.md`, a README, templates, and an MIT license. They work in Claude Code, Codex CLI, GitHub Copilot, Cursor/Grok Build, and any agent that reads `SKILL.md` in a Git repository, and they need no runtime or extra dependencies.
+Eight skills for getting reliable work out of AI coding agents, alone or several at once: four standalone skills and a four-skill workflow kit. Each skill is a folder with a `SKILL.md`, templates, and an MIT license; each standalone skill and the kit come with a README. They work in Claude Code, Codex CLI, GitHub Copilot, Cursor/Grok Build, and any agent that reads `SKILL.md` in a Git repository, and they need no runtime or extra dependencies.
 
 | Skill | What it does |
 |---|---|
@@ -13,9 +13,12 @@ Six skills for getting reliable work out of AI coding agents, alone or several a
 ## Install as a Claude Code Plugin
 
 ```bash
-claude plugin marketplace add <path-or-repository-with-this-marketplace>
+# From a local copy of this folder (the marketplace file is in .claude-plugin/ here)
+claude plugin marketplace add ./agensi-skills
 claude plugin install agent-workflow-skills@agent-workflow-skills
 ```
+
+`claude plugin marketplace add <owner>/<repo>` finds a marketplace only at the repository root (`.claude-plugin/marketplace.json`). To install straight from GitHub, publish this folder as the root of its own repository.
 
 ## Install by Copying
 

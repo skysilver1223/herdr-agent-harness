@@ -23,7 +23,7 @@ Turn the approved SPEC into the next milestone of Task contracts that a worker c
    - `write_scope`: only the paths this Task changes, as narrow as possible. Tasks that may run at the same time must not overlap.
    - `acceptance_criteria`: at least one `type: command` criterion that really decides the result. Documentation Tasks too (`test -s`, `grep -q`). A command such as `true` is not evidence.
    - `dependencies`: a Task starts only after the Tasks it depends on are `done`.
-   - `worker` and `reviewer`: tool and vendor. Prefer a reviewer from a different vendor; with only one vendor, assign a different model and say so in the intent.
+   - `worker` and `reviewer`: tool and vendor. Prefer a reviewer from a different vendor. With only one vendor, assign a different model, or at least a fresh session, and say so in the intent.
 4. **Suggest a model tier** for the worker and reviewer and give the reason in the intent's "Model Tier Rationale". The tier is advisory: the user maps it to a real model.
 
    | Tier | Work it fits |
@@ -40,9 +40,9 @@ Turn the approved SPEC into the next milestone of Task contracts that a worker c
    - Every Task has at least one real `type: command` criterion, and every `manual-review` criterion says exactly how to check it.
    - Dependencies point to existing Tasks and contain no cycle.
    - Tasks that may run in parallel have no overlapping `write_scope`.
-   - Every intent has a Not section and no open question left unanswered, and its Write Scope and Acceptance Criteria match the Task file.
+   - Every intent has a Not section and no open question left unanswered, and its Write Scope (apart from the standing records line) and Acceptance Criteria match the Task file.
 8. **Ask for plan approval** with one table: Task, purpose, worker / reviewer, tier, acceptance criteria summary, dependencies.
-9. **When the user approves explicitly**, set each approved Task to `status: approved`, fill `plan_approval` (who, when, the user's words, and the commit if the plan files were committed), and add a `history` line. Without explicit approval, change nothing.
+9. **When the user approves explicitly** (whichever agent asked, including `workflow-guide`), set each approved Task to `status: approved`, fill `plan_approval` (who, when, the user's words, and the commit if the plan files were committed), and add a `history` line. Without explicit approval, change nothing.
 
 ## Ground Rules
 

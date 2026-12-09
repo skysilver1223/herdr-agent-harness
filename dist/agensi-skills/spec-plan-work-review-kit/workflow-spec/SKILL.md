@@ -15,7 +15,7 @@ Turn what already exists and what the user wants into a SPEC that can be verifie
 - Do not change source code, and do not move or edit the original material you investigate.
 - Do not ask what the material already answers.
 - Stop and tell the user if you find secrets, personal data, or license problems.
-- Never set the SPEC to approved yourself.
+- Never mark the SPEC approved without the user's explicit approval.
 
 ## Procedure
 

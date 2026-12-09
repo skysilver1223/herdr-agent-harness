@@ -23,6 +23,8 @@ This project uses a file-driven workflow (spec, plan, work, review). Several age
 - A Task counts as finished only with an attempt report whose every command criterion was run, an independent review that re-ran them, and the user's confirmation.
 - Workers and reviewers do not make user decisions: SPEC approval, plan approval, completion, and lowering review independence belong to the user.
 - Do not switch your model in the middle of a Task. Assignments live in the Task file.
+- One Task per checkout at a time; parallel Tasks use separate Git worktrees.
+- Commit a Task only after the user confirms it done and agrees to the commit.
 - Never edit earlier `history` lines, reports, or reviews; add new ones.
 - Keep secrets out of prompts, files, and outputs. Deploying, deleting, and writing to external systems need the user's approval.
 - New requests from the user go to `.harness/BACKLOG.md` first.

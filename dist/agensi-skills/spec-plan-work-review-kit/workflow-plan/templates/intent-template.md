@@ -3,7 +3,9 @@
 <!-- The single source of truth for what this task is meant to do, and not do.
      Agree on it before implementation starts. If the scope changes, update this
      file and agree on it again (Git keeps the history).
-     Save it as .harness/intents/{{TASK_ID}}-intent.md -->
+     Save it as .harness/intents/{{TASK_ID}}-intent.md
+     Based on the intent template of intent-driven-code-review, plus Model Tier
+     Rationale and the standing records line; keep the two aligned. -->
 
 - Task ID: {{TASK_ID}}
 - Created: {{DATE}}
@@ -27,6 +29,8 @@
  Must match `write_scope` in the Task file.]
 
 - `{{PATH}}`
+
+Always allowed in addition, as this Task's own records: `.harness/tasks/{{TASK_ID}}.yaml` (`status` and `history` only), `.harness/reports/{{TASK_ID}}-attempt-*.md`, `.harness/reviews/{{TASK_ID}}-review-*.md`, `.harness/handovers/{{TASK_ID}}-handover-*.md`.
 
 ## Not
 
