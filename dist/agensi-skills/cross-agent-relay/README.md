@@ -10,7 +10,7 @@ Every agent has blind spots. One cannot open a certain site or video, another on
 - **Delegate read-only.** Other agents research, read, and review through their non-interactive modes with read-only flags. Only your current agent edits files, and a Git check before and after every call catches any change.
 - **Cross-check what matters.** For research conclusions, design decisions, and review verdicts, a second agent (preferably another vendor) checks the answer claim by claim. They exchange rebuttals for up to 3 rounds; if they still disagree, you decide.
 - **Stay in control.** You approve every call (one approval covers a whole cross-check plan), every prompt is scanned for secrets, and every exchange is recorded.
-- **Manual relay for interactive-only abilities.** Some abilities exist only in another agent's interactive session (agy reading a page or video with its browser, for example). The skill prepares the prompt, you run it there and paste the answer back, and it is recorded and cross-checked like any other call.
+- **Manual relay for interactive-only abilities.** Some abilities exist only in another agent's interactive session (agy reading a page or video with its browser, for example). The skill prepares the prompt, you run it there and paste the answer back, and it is recorded and cross-checked like any other call. With `shared-terminal` installed, the agent can instead run that session in a visible pane (a pane relay) while you watch and answer its approval prompts.
 - **Not just code.** Web research, reading pages and talks, design reviews, and code reviews all work the same way.
 
 Registry entries ship for Claude Code, Codex CLI, agy (Google Antigravity CLI), Gemini CLI, GitHub Copilot CLI, and Grok Build (formerly Cursor CLI).
@@ -155,6 +155,7 @@ Result: SUCCESS, Cross-check consensus (record: .harness/exchanges/fastcache-tal
 
 - `intent-driven-code-review`: a cross-vendor reviewer through Procedure C.
 - `safe-agent-handover`: when a delegated agent hits its usage limit or a cross-check stalls.
+- `shared-terminal`: runs another agent's interactive session in a pane you can watch (pane relay).
 
 ## Origin
 

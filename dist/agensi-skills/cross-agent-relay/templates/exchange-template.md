@@ -8,7 +8,7 @@
 - Requested by: {{CURRENT_AGENT}}
 - Delegated to: {{AGENT}} ({{VENDOR}}, model: {{MODEL_OR_DEFAULT}})
 - Why this agent: {{REASON}} (capability: {{TAG}}, source: {{docs | user_observed | untested}})
-- Approval: {{EXPLICIT_YES | COVERED_BY_CROSSCHECK_PLAN | MANUAL_RELAY}} at {{TIME}}
+- Approval: {{EXPLICIT_YES | COVERED_BY_CROSSCHECK_PLAN | MANUAL_RELAY | PANE_RELAY}} at {{TIME}}
 - Secret scan: {{CLEAN | N_ITEMS_REDACTED}}
 
 ## Prompt
