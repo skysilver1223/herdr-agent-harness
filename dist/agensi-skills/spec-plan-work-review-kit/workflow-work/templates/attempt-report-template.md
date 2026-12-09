@@ -6,7 +6,7 @@ Result: SUCCESS
 - Worker: {{TOOL_VENDOR_MODEL}}
 - Date: {{DATE_TIME}}
 - Base commit: {{GIT_SHORT_HASH}}
-- Previous review addressed: {{REVIEW_PATH | none}}
+- Previous round addressed: {{REVIEW_PATH | user's reason for declining done | handover path | none}}
 
 ## Summary of Changes
 
@@ -25,9 +25,9 @@ Result: SUCCESS
 
 Regression tests run: `{{COMMAND}}` → {{RESULT}}
 
-## Previous Review Findings
+## Previous Round
 
-| Change request | How it was addressed |
+| Change request (review finding or the user's reason) | How it was addressed |
 |---|---|
 | {{CR_FROM_REVIEW | none}} | {{CHANGE}} |
 

@@ -13,7 +13,7 @@ Do one Task, prove it with evidence, and hand it to review. A reviewer will re-r
 ## Inputs
 
 - The Task file `.harness/tasks/<task>.yaml` (status `approved` or `changes_requested`, with every dependency `done`).
-- The newest handover for the Task in `.harness/handovers/`, if it is newer than your last attempt report: resume from it as `safe-agent-handover` describes.
+- The newest handover for the Task in `.harness/handovers/` written by a worker of this Task, if it is newer than your last attempt report: resume from it as `safe-agent-handover` describes. Changes to the Task file's `status` and `history` since the handover are expected.
 - Its intent `.harness/intents/<task>-intent.md`: always read Not, Constraints, Invariants, and Open Questions.
 - The relevant part of `.harness/SPEC.md`, and the files under `inputs`.
 - For a new attempt: the latest review in `.harness/reviews/` and your previous attempt report. If the user declined `done`, their reason in the Task's newest `history` line is the change request.
@@ -32,6 +32,7 @@ Do one Task, prove it with evidence, and hand it to review. A reviewer will re-r
 
 ## When to Stop
 
+- You meet a question the intent does not answer and you cannot settle it safely yourself: write a BLOCKED attempt report naming the question, set `status: blocked` with a `history` line, and stop. The answer comes back through a revised intent.
 - The same check fails three times for the same reason with no new approach left, or you are near a usage or context limit: set `status: blocked` with a `history` line first (the handover skill writes only its own file), then use `safe-agent-handover`. The user decides how the Task continues.
 - A command would deploy, delete data, or write to an external system: ask the user first.
 

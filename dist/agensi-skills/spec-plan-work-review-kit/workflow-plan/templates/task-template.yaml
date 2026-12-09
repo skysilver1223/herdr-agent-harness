@@ -6,7 +6,7 @@ objective: One verifiable purpose
 intent: .harness/intents/task-000-intent.md
 
 # draft | approved | in_progress | submitted | changes_requested | accepted | done | blocked
-# Only the user's explicit decision moves a Task to approved (plan approval) or done (completion).
+# Only the user's explicit decision moves a Task to approved (plan approval, or resuming after blocked) or done (completion).
 status: draft
 
 # Tool and vendor, for example "Codex CLI (OpenAI)". Prefer a reviewer from a different vendor.
