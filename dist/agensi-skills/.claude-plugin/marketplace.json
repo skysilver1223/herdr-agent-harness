@@ -1,0 +1,12 @@
+{
+  "name": "agent-workflow-skills",
+  "owner": {"name": "Agent Workflow Skills maintainers"},
+  "metadata": {"description": "Skills for safe, verifiable work with AI coding agents"},
+  "plugins": [
+    {
+      "name": "agent-workflow-skills",
+      "source": "./",
+      "description": "Intent-driven code review, safe handover, cross-agent relay, shared terminal, and a spec-plan-work-review workflow kit."
+    }
+  ]
+}

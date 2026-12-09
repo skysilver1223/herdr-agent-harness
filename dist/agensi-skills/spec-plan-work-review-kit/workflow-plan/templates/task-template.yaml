@@ -1,0 +1,58 @@
+# Task contract. Save as .harness/tasks/<task>.yaml.
+task_id: task-000
+milestone_id: milestone-001
+title: Short title
+objective: One verifiable purpose
+intent: .harness/intents/task-000-intent.md
+
+# draft | approved | in_progress | submitted | changes_requested | accepted | done | blocked
+# Only the user's explicit decision moves a Task to approved (plan approval, or resuming after blocked) or done (completion).
+status: draft
+
+# Tool and vendor, for example "Codex CLI (OpenAI)". Prefer a reviewer from a different vendor.
+worker: ''
+reviewer: ''
+# Advisory tier: light | standard | premium. The reason goes in the intent.
+worker_tier: standard
+reviewer_tier: standard
+# Optional: a model the user named for this Task. Overrides the tier.
+worker_model: ''
+reviewer_model: ''
+
+# Tasks that must be done before this one starts.
+dependencies: []
+# The only paths this Task may change. Tasks that run at the same time must not overlap.
+write_scope: []
+# Files or documents the worker should read.
+inputs: []
+
+# At least one criterion must be type: command. Changing this list after approval sends the Task back to draft.
+acceptance_criteria:
+  - criterion_id: AC-001
+    statement: A verifiable completion condition
+    verified_by:
+      type: command
+      command: pytest tests/test_feature.py
+      expected: exit code 0
+  - criterion_id: AC-002
+    statement: A condition no command can decide
+    verified_by:
+      type: manual-review
+      instruction: Exact steps to check it and what to observe
+
+# Filled in when the user approves the plan.
+plan_approval:
+  approved_by: ''
+  approved_at: ''
+  user_words: ''
+# The plan commit is found with: git log --grep 'plan: <milestone> approved'. Never write hashes into this file.
+
+# Filled in when the user confirms completion.
+completion:
+  confirmed_by: ''
+  confirmed_at: ''
+  user_words: ''
+
+# Append one line per status change. Never edit earlier lines.
+history:
+  - {at: '2026-01-01T00:00', status: draft, by: 'planner agent', note: 'created'}
