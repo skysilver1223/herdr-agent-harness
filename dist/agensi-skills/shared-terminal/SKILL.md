@@ -35,8 +35,8 @@ Run commands where the user can see them. You open a pane beside your own sessio
 | `ls`, `cat`, `head`, `tail`, `grep`, `rg`, `wc`, `stat`, `file` | writing files: `>`, `>>`, `tee`, `sed -i`, editors, `cp`, `mv`, `rm`, `mkdir`, `touch`, `ln`, `chmod`, `chown` |
 | `find` without `-delete` or `-exec` | installing or removing packages: `apt`, `dnf`, `brew`, `pip install`, `npm install` |
 | `ps`, `top -b -n 1`, `df`, `du`, `free`, `uptime`, `ss`, `ip addr`, `ping -c 3`, `dig` | starting, stopping, or restarting services and processes: `systemctl restart`, `kill`, `pkill`, `reboot` |
-| `git status`, `git log`, `git diff`, `git show` | `git commit`, `push`, `checkout`, `reset`, `stash`, `clean` |
-| `systemctl status`, `journalctl --no-pager` | `docker run`, `rm`, `restart`, `exec`; `kubectl apply`, `delete`, `edit`, `scale`, `rollout`, `exec` |
+| `git status`, `git --no-pager log`, `git --no-pager diff`, `git --no-pager show` | `git commit`, `push`, `checkout`, `reset`, `stash`, `clean` |
+| `systemctl status --no-pager`, `journalctl --no-pager` | `docker run`, `rm`, `restart`, `exec`; `kubectl apply`, `delete`, `edit`, `scale`, `rollout`, `exec` |
 | `docker ps`, `docker logs`, `docker inspect`; `kubectl get`, `describe`, `logs` | database writes, `crontab -e`, anything with `sudo`, downloads, and HTTP requests other than GET |
 
 Also ask first, even though they only read, for commands that print secrets (`env`, `printenv`, reading `.env` or key files) and for builds and test runs, which write build output and caches.
@@ -53,9 +53,9 @@ else echo "Install tmux, or run inside Herdr"; fi
 | Action | tmux | Herdr |
 |---|---|---|
 | Open a pane beside you | `tmux split-window -d -h -c "$PWD" -P -F '#{pane_id}'` | `herdr pane split --current --direction right --cwd "$PWD" --no-focus`, then read `.result.pane.pane_id` from the JSON |
-| Not inside tmux | `tmux new-session -d -s shared-terminal -c "$PWD" -P -F '#{pane_id}'`, then ask the user to run `tmux attach -t shared-terminal` in another terminal | not needed |
-| Send a command | `tmux send-keys -t <pane> -l -- '<line>'` then `tmux send-keys -t <pane> Enter` | `herdr pane run <pane> '<line>'` |
-| Wait for the end marker | read the pane every second until the marker appears or time runs out | `herdr pane wait-output <pane> --regex '__ST_<nonce>_rc=[0-9]+' --source visible --timeout <ms>` |
+| Not inside tmux | `tmux new-session -d -s st-<nonce> -c "$PWD" -P -F '#{pane_id}'` (a new name each time), then ask the user to run `tmux attach -t st-<nonce>` in another terminal | not needed |
+| Send a command | `tmux send-keys -t <pane> -l -- "$line"` then `tmux send-keys -t <pane> Enter` | `herdr pane run <pane> "$line"` |
+| Wait for the end marker | every second, `tmux capture-pane -p -J -t <pane> -S -300 \| grep -Eq '^__ST_<nonce>_rc=[0-9]+_host='` until it matches or time runs out | `herdr pane wait-output <pane> --regex '__ST_<nonce>_rc=[0-9]+_host=' --source visible --timeout <ms>` |
 | Read output | `tmux capture-pane -p -J -t <pane> -S -300` | `herdr pane read <pane> --source recent-unwrapped --lines 300` |
 | What is running in it | `tmux display -p -t <pane> '#{pane_current_command}'` | `herdr pane process-info --pane <pane>` |
 | Stop the running command | `tmux send-keys -t <pane> C-c` | `herdr pane send-keys <pane> ctrl+c` |
@@ -68,6 +68,7 @@ else echo "Install tmux, or run inside Herdr"; fi
 - If the user points to an existing pane ("the right pane"), find its ID and confirm with them which one it is. Otherwise open one with the commands above.
 - Tell the user which pane you will use, and for `tmux-detached`, give the attach command.
 - Treat a pane as **remote** if what is running in it is `ssh`, `mosh`, or `telnet`, if its prompt shows another host, or if the host in the end marker differs from your own `hostname`.
+- If a remote prompt does not show the host, propose `hostname` as the first command and use the marker's host from then on.
 
 ### 2. Connect to a remote host (remote work only)
 
@@ -78,13 +79,17 @@ else echo "Install tmux, or run inside Herdr"; fi
 ### 3. Run a command
 
 1. Decide whether it needs approval: a local read-only command runs directly; a local state-changing command and every remote command need approval. For approval, show the pane, the host (from the pane's last prompt line, re-read just before), and the exact command.
-2. Append an end marker with a fresh random nonce, so earlier output can never match:
+2. **Check that the pane is ready.** Read its last lines: the shell (or `ssh` for a remote pane) must be in the foreground, and the last line must be the prompt alone, with nothing typed after it. If the user has typed something there, or a program is still running, do not send anything: tell the user and wait. Otherwise their pending text would be joined to your command and run with it.
+3. **Build the line with an end marker** and a fresh nonce of 8 random hex characters, so earlier output can never match. Use a quoted here-document, which keeps quotes and `$` in the command intact:
    ```bash
-   <command>; __rc=$?; printf '\n__ST_<nonce>_rc=%s_host=%s__\n' "$__rc" "$(hostname)"
+   line=$(cat <<'EOF'
+   <command>; __rc=$?; echo; echo "__ST_<nonce>_rc=${__rc}_host=$(hostname 2>/dev/null || uname -n)__"
+   EOF
+   )
    ```
    The marker reports the exit code and the host the command really ran on. It works in bash, zsh, and sh. In other shells or prompts (fish, database consoles, network devices), send the command alone and wait until the output stops changing for a few seconds.
-3. Send the line and wait for the marker. Default timeout: 120 seconds. For a long build or log follow, tell the user it is still running and keep waiting, or stop it with Ctrl-C if they ask.
-4. Read the output between the command line and the marker. If the scrollback comes back empty (some logins clear the screen and its history), read the visible screen instead. If the marker shows a different host than expected, stop and tell the user before doing anything else.
+4. **Send the line and wait for the marker** with the pattern in the table. Default timeout: 120 seconds. For a long build or log follow, tell the user it is still running and keep waiting, or stop it with Ctrl-C if they ask. After Ctrl-C the rest of the line is skipped and no marker appears: read the screen instead of waiting.
+5. **Read the output** between the command line and the marker. First check that the echoed command line is exactly what you sent; if not, tell the user what actually ran. If the scrollback comes back empty (some logins clear the screen and its history), read the visible screen instead. If the marker shows a different host than expected, stop and tell the user before doing anything else.
 
 ### 4. Explain and decide the next step
 
@@ -100,12 +105,14 @@ Summarize the root cause or current state, the commands that changed anything, a
 
 ## Running Another Agent in the Pane
 
-`cross-agent-relay` uses this for capabilities that exist only in another agent's interactive session (a pane relay). The same ground rules apply.
+`cross-agent-relay` uses this for capabilities that exist only in another agent's interactive session (a pane relay). The same ground rules apply, and the delegated agent stays read-only: start it with the most restrictive mode or settings that still offer the capability (never an auto-approve or accept-edits mode), show that start command in the approval, and have the user decline any request it makes to write files or run commands.
 
-- **Herdr:** `herdr agent start <name> --kind <kind> --pane <pane>`, then `herdr agent prompt <name> "<text>" --wait --until idle --until done --until blocked --timeout <ms>`, then `herdr agent read <name> --source recent-unwrapped --lines 300`. A `blocked` state usually means an approval prompt: tell the user to answer it in the pane.
+- **Herdr:** `herdr agent start <name> --kind <kind> --pane <pane>`, then `herdr agent prompt <name> "<text>" --wait --timeout <ms>` (it waits for idle, done, or blocked by default), then `herdr agent read <name> --source recent-unwrapped --lines 300`. A `blocked` state usually means an approval prompt: tell the user to answer it in the pane.
 - **tmux:** start the agent with `send-keys` and wait until its input prompt appears. Send the prompt as a single line, then Enter (a newline inside the text submits early in most agent interfaces). Wait until the output stops changing and no approval prompt is visible, then read it.
 - Send long prompts as a file reference: "Read `<prompt file>` and follow it."
-- Agent interfaces often draw on the alternate screen, so only the visible part can be read. If the answer does not fit, ask the user to scroll, or ask the agent to write its full answer to a temporary file outside the repository (the user approves that write in the pane) and read the file.
+- Check the agent's mode line before sending. If it shows an auto-approve mode and keys you send do not change it, ask the user to switch it in the pane.
+- An agent can report idle while its subagents are still working (for example a status line showing `1 subagent(s)`). Keep reading until the answer itself appears.
+- Agent interfaces often draw on the alternate screen, so only the visible part can be read. If the answer does not fit, ask the agent to continue its answer in the next message, or ask the user to scroll or copy it. Do not ask the delegated agent to write a file.
 
 ## Session Record
 

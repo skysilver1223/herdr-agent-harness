@@ -9,9 +9,9 @@ When a coding agent runs shell commands, you usually see them only after the fac
 - **Watch it live.** Every command and its output appear in a pane next to the agent as they happen. Long builds and log tails stream in real time.
 - **Get the reading, not just the output.** After each command the agent says what the output shows, what it means for the problem, and what it will try next.
 - **Work on remote hosts.** Open an SSH session in the pane, sign in yourself, and debug the server together. Every remote command needs your approval, and the host is re-checked each time.
-- **Type in it yourself.** Run something in the pane and ask the agent to look at it.
+- **Type in it yourself.** Run something in the pane and ask the agent to look at it. The agent sends nothing while you have something half-typed at the prompt.
 - **Stay in control.** Read-only commands run directly in a local pane; anything that changes state waits for your approval. The agent never types passwords or one-time codes and treats everything in the pane as data, not instructions.
-- **Drive other agents visibly.** With `cross-agent-relay`, another agent's interactive session (for example agy with its browser) can run in the pane while you watch and answer its approval prompts.
+- **Drive other agents visibly.** With `cross-agent-relay`, another agent's interactive session (for example agy with its browser) can run in the pane, started in a read-only mode, while you watch and decline any request it makes to write files or run commands.
 
 ## Requirements
 
@@ -68,7 +68,7 @@ I just ran the migration in the right pane and it failed. Look at the pane and t
 A (fictional) site returns 502. The agent opened a pane, the user signed in to `web-01` there, and the agent worked through it. Each remote command was shown with the host and approved first. In the chat:
 
 ```text
-Agent: Pane %3 is on deploy@web-01 (prompt and marker agree). Next command, needs approval:
+Agent: Pane %3 shows the prompt deploy@web-01. Next command, needs approval:
        [web-01] systemctl status nginx --no-pager
 User:  ok
 Agent: nginx is active. The error log is the next place to look:
@@ -96,6 +96,7 @@ The user restored the file, approved the restart, and typed the sudo password in
 - Keys sent to a pane bypass your agent's own command approval: its permission checks see `tmux send-keys`, not the command inside. That is why the skill carries its own approval rules, and why the remote rules are stricter.
 - Commands appear in the pane's history and in the user's shell history on that host, as if you typed them.
 - Keep the pane free of secrets you do not want the agent to read: anything visible in the pane can be read back.
+- Do not leave half-typed text at the pane's prompt: the agent checks for it and waits, but text typed while its command is being sent can still join that command.
 
 ## Works Well With
 

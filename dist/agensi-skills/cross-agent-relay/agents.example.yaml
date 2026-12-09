@@ -18,7 +18,11 @@
 # Placeholders in run commands:
 #   {prompt_file}  path of the prompt file the skill writes under .harness/exchanges/
 #   {workdir}      repository root
+# The skill fills them in as they stand; the double quotes around them keep paths with spaces intact.
 # Every run command must keep the agent read-only. Never add flags that skip or bypass permissions.
+#
+# interactive (optional) is the command that starts the agent's interactive session for a pane relay:
+# it keeps the tools a manual capability needs and denies file writes and shell commands.
 
 version: 1
 
@@ -36,13 +40,13 @@ agents:
     binary: claude
     enabled: true
     run: >-
-      claude -p "$(cat {prompt_file})"
+      claude -p "$(cat "{prompt_file}")"
       --tools "Read,Grep,Glob,WebSearch,WebFetch"
       --allowedTools "WebSearch WebFetch"
-      --disallowedTools "mcp__*"
+      --strict-mcp-config --disallowedTools "mcp__*"
       --permission-mode dontAsk
       --output-format text
-    read_only: {how: "tool allow-list plus dontAsk; anything else is denied", source: docs}
+    read_only: {how: "tool allow-list plus dontAsk; anything else is denied; --strict-mcp-config without --mcp-config loads no MCP servers", source: docs}
     strengths:
       - {tag: live_web_search, note: "WebSearch with allowed/blocked domain filters", source: docs}
       - {tag: url_read, note: "WebFetch reads a given URL (first 100K characters; no private addresses)", source: docs}
@@ -59,20 +63,19 @@ agents:
     binary: codex
     enabled: true
     run: >-
-      codex exec -s read-only
-      -c 'approval_policy="never"'
-      -c 'web_search="live"'
-      --skip-git-repo-check -C {workdir} - < {prompt_file}
+      codex -a never --search
+      exec -s read-only
+      --skip-git-repo-check -C "{workdir}" - < "{prompt_file}"
     read_only: {how: "read-only sandbox; network off except the hosted web search tool", source: docs}
     strengths:
-      - {tag: live_web_search, note: "hosted web_search; the default is a cached index, so the run command turns on live search", source: docs}
+      - {tag: live_web_search, note: "hosted web_search; the default is a cached index, so --search turns on live search", source: docs}
       - {tag: code_review, note: "codex exec review", source: docs}
       - {tag: deep_reasoning, note: "model_reasoning_effort up to max", source: docs}
       - {tag: image_input, note: "-i attaches PNG or JPEG", source: docs}
     limits:
       - "Fetching a specific URL and YouTube are not documented"
       - "How exhausted usage shows up in codex exec is not documented"
-      - "--search is a top-level flag: `codex --search exec ...` works, `codex exec --search` is rejected (codex-cli 0.169.0)"
+      - "-a and --search are top-level flags and go before exec (`codex exec --search` is rejected). codex-cli 0.175.0 marks -c as deprecated in favor of these flags; checked with --help only"
     usage_check: "/status or /usage in an interactive session"
 
   agy:
@@ -80,26 +83,37 @@ agents:
     binary: agy
     enabled: true
     run: >-
-      agy -p "$(cat {prompt_file})"
+      agy -p "$(cat "{prompt_file}")"
       --mode plan
-      --settings '{"permissions":{"allow":["read_url(*)"],"deny":["write_file(*)","command(*)","execute_url(*)","download_url(*)","mcp(*)"]}}'
+      --settings '{"permissions":{"allow":["read_url(*)"],"deny":["write_file(*)","edit_file(*)","command(*)","execute_url(*)","download_url(*)","mcp(*)"]}}'
       --output-format text
+    interactive: >-
+      agy --mode plan
+      --settings '{"permissions":{"deny":["write_file(*)","edit_file(*)","command(*)","download_url(*)"]}}'
+    # MCP stays allowed because /browser drives Chrome through an MCP server.
+    # Observed with agy 1.5.27 (2026-12-09): started with these settings, switched to plan mode in the
+    # session, /browser read a YouTube page; no approval prompt, no file changed in the repository.
+    # --mode plan at startup was not itself tested: check the mode line before sending.
+    interactive_source: user_observed
     read_only: {how: "plan mode plus deny rules; with agy 1.5.14 (2026-12-09) the deny rules blocked a file write and a shell command while reads worked. The docs do not promise this, so keep the post-run Git check", source: user_observed}
     strengths:
       - {tag: google_search, note: "search_web is grounded in Google Search; works with the run command below (agy 1.5.14)", source: user_observed}
       - {tag: long_context, note: "up to 512K tokens with Gemini 4 Neon", source: docs}
     manual:
-      - {tag: url_read, note: "interactive sessions only, and not in plan mode. /browser runs a browser subagent that drives Chrome through DevTools: it needs a running Chrome with remote debugging enabled (chrome://inspect/#remote-debugging); observed working with agy 1.5.14 and Chrome 159 (2026-12-09)", source: user_observed}
+      - {tag: url_read, note: "interactive sessions only. With agy 1.5.27 /browser works in plan mode (with 1.5.14 it did not). /browser runs a browser subagent that drives Chrome through DevTools: it needs a running Chrome with remote debugging enabled (chrome://inspect/#remote-debugging); observed working with agy 1.5.14 and Chrome 159 (2026-12-09)", source: user_observed}
       - {tag: youtube, note: "with /browser it read a YouTube page: player length, upload date, channel, the transcript panel, and video frames; no audio (agy 1.5.14, Chrome 159, 2026-12-09)", source: user_observed}
       - {tag: video_input, note: "video files can be pasted in interactive sessions", source: docs}
     limits:
       - "agy -p may default to auto mode, which approves edits (on one account auto was unavailable and it used the default mode): never call it without the read-only flags"
+      - "Interactive sessions start in auto mode (agy 1.5.27: edits and safe commands auto-approved); the Shift+Tab cycle offers auto, plan, and accept-edits only. Switch to plan mode before a manual or pane relay"
+      - "The /browser subagent saves a screen recording (several MB) under ~/.gemini/antigravity-cli/brain/<session>/, outside the repository"
+      - "edit_file(*) in the deny list was accepted at startup (agy 1.5.27); whether it is enforced is not tested"
       - "search_web worked in a -p run with these settings and needed no extra rule (agy 1.5.14, 2026-12-09)"
       - "Cannot read a given URL or YouTube video with -p: agy 1.5.14 offered only search_web, with plan mode and with the default mode alike. Use a manual relay for pages and videos"
       - "Tools available in -p include edit_file, schedule, send_message, swarm, and subagent tools. Only denial of write_file and shell commands was tested; whether write_file(*) also covers edit_file is not confirmed. The Git check catches file changes, not schedules or messages"
       - "Search answers cite Google grounding redirect links (vertexaisearch.cloud.google.com/...), not the final pages"
       - "Without a search budget one research call ran 19 searches in about 4 minutes"
-    usage_check: 'agy -p "/usage"'
+    usage_check: "agy usage"
 
   gemini:
     vendor: Google
@@ -133,6 +147,7 @@ agents:
       - {tag: url_read, note: "web_fetch returns a page as markdown", source: docs}
     limits:
       - "Uses monthly AI credits"
+      - "`command -v copilot` can find VS Code's launcher shim when the Copilot CLI is not installed: check `copilot --version`"
       - "YouTube is not documented"
     usage_check: "/usage in an interactive session, or the billing dashboard"
 
@@ -142,13 +157,13 @@ agents:
     # Grok Build, formerly Cursor CLI (the installer may also provide a cursor-agent alias).
     enabled: true
     run: >-
-      grok -p "$(cat {prompt_file})" --cwd {workdir}
+      grok -p "$(cat "{prompt_file}")" --cwd "{workdir}"
       --permission-mode dontAsk --allow Read --allow Grep
       --sandbox read-only --output-format plain
     read_only: {how: "dontAsk plus read allow rules plus read-only sandbox", source: docs}
     strengths:
       - {tag: multi_vendor_models, note: "Anthropic, OpenAI, Google, and Grok models", source: docs}
-      - {tag: web_search, note: "web_search tool; web_fetch is off by default", source: docs}
+      - {tag: web_search, note: "web_search tool; web_fetch is off by default. The run command below allows only Read and Grep: add the web tool's allow rule for research calls", source: docs}
     limits:
       - "Whether the read-only sandbox also blocks the built-in web tools is not documented"
     usage_check: "/usage in an interactive session"

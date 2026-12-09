@@ -1,0 +1,25 @@
+{
+  "name": "agent-workflow-skills",
+  "displayName": "Agent Workflow Skills",
+  "version": "1.0.0",
+  "description": "Skills for working with AI coding agents safely: intent-driven code review, safe handover between agents, read-only delegation and cross-checking across agent CLIs, a shared terminal pane you can watch, and a file-driven spec-plan-work-review workflow.",
+  "author": {
+    "name": "skysilver1223"
+  },
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "handover",
+    "multi-agent",
+    "cross-check",
+    "terminal",
+    "tmux",
+    "workflow",
+    "spec",
+    "planning"
+  ],
+  "skills": [
+    "./",
+    "./spec-plan-work-review-kit"
+  ]
+}
