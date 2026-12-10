@@ -10,7 +10,6 @@
   "homepage": "https://github.com/skysilver1223/agent-workflow-skills",
   "repository": "https://github.com/skysilver1223/agent-workflow-skills",
   "license": "MIT",
-  "icon": "./assets/icon.png",
   "documentationUrl": "https://github.com/skysilver1223/agent-workflow-skills/blob/main/MANUAL.md",
   "supportUrl": "https://github.com/skysilver1223/agent-workflow-skills/issues",
   "privacyPolicyUrl": "https://github.com/skysilver1223/agent-workflow-skills/blob/main/PRIVACY.md",
