@@ -51,11 +51,11 @@ Choose one code from the table above.
 
 ### 2. Capture the Git state
 
-Run these commands and paste their output verbatim into the handover:
+Run these commands from the repository root (`cd "$(git rev-parse --show-toplevel)"`) and paste their output verbatim into the handover:
 
 ```bash
 git rev-parse --abbrev-ref HEAD   # branch
-git rev-parse --short HEAD        # commit the work is based on
+git rev-parse HEAD                # commit the work is based on (full hash)
 git status --short -uall          # every changed, staged, and untracked file
 git diff --stat                   # unstaged changes
 git diff --cached --stat          # staged changes
@@ -63,7 +63,7 @@ git diff --cached --stat          # staged changes
 
 - Use `-uall`: without it, Git collapses a new folder into a single `?? folder/` line and the files inside it disappear from the record.
 - `git diff --stat` shows unstaged changes only. Staged changes appear only with `--cached`, and untracked files only in `git status --short -uall` (lines starting with `??`).
-- If an output is very long, keep the first 50 lines and note how many were cut.
+- If an output is very long, keep the first 50 lines and note the total line count and how many were cut.
 - Not a Git repository? Say so and list the files you changed by hand.
 
 ### 3. Capture the last verification
@@ -72,7 +72,7 @@ Record the last command you ran to check your work (tests, build, lint), its exi
 
 ### 4. Write the handover file
 
-- Path: `<handover dir>/<task>-handover-<N>.md`. Create the folder if needed. Use the task ID from the intent document or the user as `<task>`. Without one, use the branch name with `/` replaced by `-`. `N` is the highest existing number for that task plus one. Never overwrite an earlier handover.
+- Path: `<handover dir>/<task>-handover-<N>.md`. Create the folder if needed. Use the task ID from the intent document or the user as `<task>`. Without one, use the branch name with `/` replaced by `-`; in a detached HEAD or outside Git, use a short slug of the work, for example `fix-login`. `N` is the highest existing number for that task plus one. Never overwrite an earlier handover.
 - Follow `templates/handover-template.md`. Fill every section; write `none` instead of leaving one empty.
 - Be specific in Completed and Unfinished Work: name files, functions, and acceptance criteria.
 - List approaches you already tried, so the next worker does not repeat them.
@@ -93,8 +93,8 @@ Result: SUCCESS, Handover complete (reason: <code>)
 When you are the one taking over:
 
 1. Read the newest handover file for the task (the highest `N`) and the intent document it points to, if any.
-2. Check that the repository still matches the handover: `git rev-parse --short HEAD` and `git status --short -uall`. If anything differs, tell the user what changed before you touch anything.
-3. Do the Next Single Action first, confirm it worked, then continue normally.
+2. Check that the repository still matches the handover: from the repository root, `git rev-parse HEAD` and `git status --short -uall`. Ignore files in the handover folder (the handover itself is one) and any difference your workflow tells you to expect, such as its own status records or a commit it made; if anything else differs, tell the user what changed before you touch anything.
+3. Do the Next Single Action first, confirm it worked, then continue normally. If your workflow says the handover is superseded (for example the plan was revised after it was written), use it only for the state of the work and the approaches already tried.
 4. If you have to stop again, write a new handover with the next number. Do not edit the old one.
 
 ## Files in This Skill

@@ -15,21 +15,21 @@
 
 | # | Claim | A | B | Evidence | Status |
 |---|---|---|---|---|---|
-| 1 | {{CLAIM}} | asserts | agree / disagree / cannot verify | {{URL_OR_FILE_LINE}} | agreed / disputed / resolved / split |
+| 1 | {{CLAIM}} | asserts / unknown | agree / disagree / cannot verify | {{URL_OR_FILE_LINE}} | agreed / disputed / resolved / unverified / split |
 
-<!-- Status: agreed (B agreed in round 1), resolved (agreement reached in a later round, say how),
-     disputed (still open), split (still disputed after round 3). -->
+<!-- Status: agreed (B agreed in round 1), resolved (settled after a dispute, or by the checker's evidence for a claim A marked unknown; say how),
+     disputed (still open), unverified (B could not verify; no further round), split (still disputed after round 3). -->
 
 ## Rounds
 
 ### Round 1
 
 - B's check: {{SUMMARY_WITH_CLAIM_NUMBERS}}
-- A's reply: {{CONCEDED_OR_REBUTTED_WITH_EVIDENCE}}
 
 ### Round 2
 
-- {{OR "not needed"}}
+- A's reply: {{CONCEDED_OR_REBUTTED_WITH_EVIDENCE}} {{OR "not needed"}}
+- B's check: {{SUMMARY_WITH_CLAIM_NUMBERS}}
 
 ### Round 3
 

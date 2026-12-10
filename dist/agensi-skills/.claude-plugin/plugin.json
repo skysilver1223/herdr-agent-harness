@@ -4,9 +4,16 @@
   "version": "1.0.0",
   "description": "Skills for working with AI coding agents safely: intent-driven code review, safe handover between agents, read-only delegation and cross-checking across agent CLIs, a shared terminal pane you can watch, and a file-driven spec-plan-work-review workflow.",
   "author": {
-    "name": "skysilver1223"
+    "name": "skysilver1223",
+    "url": "https://github.com/skysilver1223"
   },
+  "homepage": "https://github.com/skysilver1223/agent-workflow-skills",
+  "repository": "https://github.com/skysilver1223/agent-workflow-skills",
   "license": "MIT",
+  "icon": "./assets/icon.png",
+  "documentationUrl": "https://github.com/skysilver1223/agent-workflow-skills/blob/main/MANUAL.md",
+  "supportUrl": "https://github.com/skysilver1223/agent-workflow-skills/issues",
+  "privacyPolicyUrl": "https://github.com/skysilver1223/agent-workflow-skills/blob/main/PRIVACY.md",
   "keywords": [
     "code-review",
     "handover",

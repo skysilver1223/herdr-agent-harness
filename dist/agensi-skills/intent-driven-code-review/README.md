@@ -43,6 +43,8 @@ Copy the `intent-driven-code-review` folder into your agent's skills directory.
 | GitHub Copilot | `.github/skills/intent-driven-code-review/` (also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/intent-driven-code-review/` or `~/.agents/skills/intent-driven-code-review/` |
 | Codex CLI and other agents | `.agents/skills/intent-driven-code-review/` | `~/.agents/skills/intent-driven-code-review/` |
 
+Run these from your project root. They assume the `intent-driven-code-review` folder is in the current directory, which is what the skill's ZIP unpacks to. From a clone or the full pack, put its path in front, for example `cp -r ~/agent-workflow-skills/intent-driven-code-review .claude/skills/`.
+
 ```bash
 # Claude Code, project-level
 mkdir -p .claude/skills
@@ -65,6 +67,8 @@ Optional project setup:
 mkdir -p .harness/intents .harness/reviews .harness/policies
 # Customize the policy for this project (axes, project_focus, enforcement)
 cp .claude/skills/intent-driven-code-review/policies/review-policy.yaml .harness/policies/
+# Plugin install: ask "Copy the review policy into .harness/policies/ so I can customize it" instead.
+# Commit the copy: a review treats an uncommitted policy file as a change to report.
 ```
 
 ## Trigger Prompts
@@ -104,11 +108,13 @@ Verdict: CHANGES_REQUESTED
 - Author: Codex CLI (source: intent `Author agent` field and the commit trailer)
 - Review level: cross_provider
 - Policy: `.harness/policies/review-policy.yaml` (project copy)
+- Unverified criteria: none
 
 ## Scope Check
 
 - Files changed: 5 (all inside Write Scope: no)
 - Outside Write Scope: `src/middleware/auth.ts`
+- Excluded as review records or re-run output: none
 - Not items violated: "Do not change authentication or session handling".
   `src/middleware/auth.ts:41-58` now skips token refresh for rate-limited requests.
 - Invariants: "Session handling is unchanged" is broken (same lines; AC-002 fails).
@@ -142,6 +148,10 @@ Files created or changed by re-runs: `coverage/` (untracked test coverage output
 - [x] evidence_mismatch: a claimed result differs from the diff or a re-run
 - [x] unmet_acceptance_criterion: an acceptance criterion is not satisfied
 
+## Earlier Change Requests
+
+none (first review)
+
 ## Change Requests
 
 1. Revert all changes to `src/middleware/auth.ts`.
@@ -166,12 +176,12 @@ Result: SUCCESS, Verdict: CHANGES_REQUESTED
 ## Customize
 
 - **Project-specific checks:** copy the policy to `.harness/policies/review-policy.yaml` and add items to `project_focus`.
-- **Require a reviewer from a different vendor:** set `independence.enforcement: block`. The review then stops with `BLOCKED` when the reviewer is from the same vendor as the author, or the author is unknown. The default `warn` only records the review level.
+- **Require a reviewer from a different vendor:** set `review.independence.enforcement: block`. The review then stops with `BLOCKED` when the reviewer is from the same vendor as the author, or the author is unknown. The default `warn` only records the review level.
 - **Different folders:** name them in your prompt, for example "write the review to docs/reviews/".
 
 ## Origin
 
-Extracted from the herdr-agent-harness project and rewritten to run without its CLI or terminal multiplexer: plain Git plus Markdown and YAML files.
+Originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness) and rewritten to run without its CLI or terminal multiplexer: plain Git plus Markdown and YAML files.
 
 ## License
 

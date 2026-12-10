@@ -1,7 +1,12 @@
 {
   "name": "agent-workflow-skills",
-  "owner": {"name": "Agent Workflow Skills maintainers"},
-  "metadata": {"description": "Skills for safe, verifiable work with AI coding agents"},
+  "owner": {
+    "name": "skysilver1223",
+    "url": "https://github.com/skysilver1223"
+  },
+  "metadata": {
+    "description": "Skills for safe, verifiable work with AI coding agents"
+  },
   "plugins": [
     {
       "name": "agent-workflow-skills",

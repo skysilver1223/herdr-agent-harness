@@ -5,7 +5,8 @@ Result: SUCCESS
 
 - Worker: {{TOOL_VENDOR_MODEL}}
 - Date: {{DATE_TIME}}
-- Base commit: {{GIT_SHORT_HASH}}
+- Base commit: {{GIT_SHORT_HASH}} (HEAD when the Task's first attempt started)
+- Commits made for this Task: {{HASHES | none}}
 - Previous round addressed: {{REVIEW_PATH | user's reason for declining done | handover path | none}}
 
 ## Summary of Changes

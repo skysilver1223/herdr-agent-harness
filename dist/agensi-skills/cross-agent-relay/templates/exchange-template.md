@@ -23,13 +23,13 @@
 {{RUN_COMMAND_AS_EXECUTED}}
 ```
 
-<!-- For a manual relay write: "Manual relay: run by the user in an interactive {{AGENT}} session ({{MODE_AND_TOOLS_THE_USER_REPORTED}})" -->
+<!-- For a manual or pane relay write: "Manual relay: run by the user in an interactive {{AGENT}} session ({{MODE_AND_TOOLS_THE_USER_REPORTED}})" -->
 
 ## Result
 
-- Exit code: {{EXIT_CODE | n/a for a manual relay}}
+- Exit code: {{EXIT_CODE | n/a for a manual or pane relay}}
 - Duration: {{SECONDS}} s
-- Read-only check (content snapshot and modified-file scan show no change): {{YES | NO_WITH_DETAILS}}
+- Read-only check (content snapshot, modified-file scan, and Git-folder scan show no change): {{YES | NO_WITH_DETAILS}}
 
 ## Output
 

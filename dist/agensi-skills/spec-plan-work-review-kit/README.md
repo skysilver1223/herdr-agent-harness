@@ -24,8 +24,9 @@ workflow-work ──> in_progress ──> submitted (attempt report with evidenc
       │
 intent-driven-code-review ──> APPROVED ──> accepted ──> done (confirmed by you) ──> commit (with your OK)
                          └──> CHANGES_REQUESTED ──> changes_requested ──> next attempt
+accepted ──> you decline done (with a reason) ──> changes_requested ──> next attempt
 blocked (BLOCKED report or handover) ──> you decide ──> approved (resume) or draft (re-plan)
-safe-agent-handover: at any point an agent must stop
+safe-agent-handover: when a worker must stop at a limit or after repeated failures
 workflow-guide: tells you where things stand and what comes next
 ```
 
@@ -43,6 +44,8 @@ spec-plan-work-review-kit/
 ├── README.md
 └── LICENSE
 ```
+
+Each `workflow-*` folder also carries its own `LICENSE`.
 
 Review and handover come from two companion skills in the same collection: `intent-driven-code-review` and `safe-agent-handover`. Install all six.
 
@@ -63,6 +66,8 @@ Copy the four `workflow-*` folders and the two companion skills into your agent'
 | GitHub Copilot | `.github/skills/` (also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/` or `~/.agents/skills/` |
 | Codex CLI and other agents | `.agents/skills/` | `~/.agents/skills/` |
 
+Run these from your project root. They assume `spec-plan-work-review-kit/`, `intent-driven-code-review/`, and `safe-agent-handover/` are in the current directory. The kit's own ZIP does not contain the two companion skills. From a clone or the full pack, put its path in front of each source.
+
 ```bash
 # Claude Code, project-level
 mkdir -p .claude/skills
@@ -70,6 +75,14 @@ cp -r spec-plan-work-review-kit/workflow-* .claude/skills/
 cp -r intent-driven-code-review safe-agent-handover .claude/skills/
 # Project instructions for every agent
 [ -e AGENTS.md ] || cp .claude/skills/workflow-guide/templates/AGENTS-template.md AGENTS.md   # merge by hand if it exists
+# Commit the setup so reviews do not see it as part of a Task (or let the first plan commit include it).
+# The path-limited commit leaves anything else you have staged out of it. Use your agent's skills folder,
+# for example .agents/skills instead of .claude/skills. If they exist, add these paths to both commands:
+# .harness/policies .harness/agents.yaml .gitignore
+git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit" -- AGENTS.md .claude/skills
+# Installed as the Claude Code plugin instead? Skip the copies and ask your agent:
+#   "Set up this project for the spec-plan-work-review workflow."
+# workflow-guide copies AGENTS-template.md from its own folder and proposes committing AGENTS.md
 ```
 
 ## Trigger Prompts
@@ -117,7 +130,7 @@ plan_approval:
   user_words: 'Approved, go ahead'
 history:
   - {at: '2026-12-09T15:12', status: draft, by: 'planner (Claude Code)', note: 'created'}
-  - {at: '2026-12-09T15:40', status: approved, by: 'planner (Claude Code)', note: 'plan approved by user'}
+  - {at: '2026-12-09T15:40', status: approved, by: 'planner (Claude Code)', note: 'plan approved: "Approved, go ahead"'}
 ```
 
 ## Works Well With
@@ -127,7 +140,7 @@ history:
 
 ## Origin
 
-Extracted from the herdr-agent-harness project, where a command-line harness enforces this workflow. This kit keeps the contracts and rules and drops the runtime, so any agent can follow it with files alone.
+Originally built by skysilver1223 as part of [herdr-agent-harness](https://github.com/skysilver1223/herdr-agent-harness), where a command-line harness enforces this workflow. This kit keeps the contracts and rules and drops the runtime, so any agent can follow it with files alone.
 
 ## License
 
