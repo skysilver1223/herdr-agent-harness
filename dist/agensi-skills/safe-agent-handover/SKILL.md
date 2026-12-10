@@ -93,8 +93,8 @@ Result: SUCCESS, Handover complete (reason: <code>)
 When you are the one taking over:
 
 1. Read the newest handover file for the task (the highest `N`) and the intent document it points to, if any.
-2. Check that the repository still matches the handover: from the repository root, `git rev-parse HEAD` and `git status --short -uall`. Ignore files in the handover folder (the handover itself is one) and record changes your workflow expects; if anything else differs, tell the user what changed before you touch anything.
-3. Do the Next Single Action first, confirm it worked, then continue normally.
+2. Check that the repository still matches the handover: from the repository root, `git rev-parse HEAD` and `git status --short -uall`. Ignore files in the handover folder (the handover itself is one) and any difference your workflow tells you to expect, such as its own status records or a commit it made; if anything else differs, tell the user what changed before you touch anything.
+3. Do the Next Single Action first, confirm it worked, then continue normally. If your workflow says the handover is superseded (for example the plan was revised after it was written), use it only for the state of the work and the approaches already tried.
 4. If you have to stop again, write a new handover with the next number. Do not edit the old one.
 
 ## Files in This Skill

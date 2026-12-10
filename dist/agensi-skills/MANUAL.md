@@ -89,7 +89,7 @@ Every skill needs an agent that can run shell commands and Git in your local rep
 |---|---|
 | `intent-driven-code-review` | Git. Nothing to install, no CLI, no API keys. A reviewer from a different vendor than the author is recommended but not required. |
 | `safe-agent-handover` | Git. (Outside a Git repository it still works: the handover says so and lists the changed files by hand.) |
-| `cross-agent-relay` | Shell access in a Git repository. At least one other agent CLI installed and already signed in; calls use that agent's own subscription or API quota. A registry at `.harness/agents.yaml`. The `timeout` command from GNU coreutils (on macOS, install coreutils and use `gtimeout`, or leave it out and watch the call). Prompts go to the other agent's vendor: check that this is allowed for your code and data. For agy's browser: Chrome with remote debugging. For pane relays: `shared-terminal`. |
+| `cross-agent-relay` | Shell access in a Git repository. At least one other agent CLI installed and already signed in; calls use that agent's own subscription or API quota. A registry at `.harness/agents.yaml`. The `timeout` command from GNU coreutils (on macOS, install coreutils and use `gtimeout`, or leave it out and watch the call). Prompts go to the other agent's vendor, and so does the content of any file that agent opens while it answers and, for Codex CLI, the output of read-only commands it runs: check that this is allowed for your code and data. For agy's browser: Chrome with remote debugging. For pane relays: `shared-terminal`. |
 | `shared-terminal` | tmux 3.0 or later (Linux, macOS, WSL), or Herdr: inside Herdr (`HERDR_ENV=1`) Herdr panes are used and tmux is not needed. For remote work, an SSH client and an account you can sign in with. Native Windows terminals without WSL are not supported. |
 | The kit | A Git repository and an agent that can read and write files and run shell commands. The two companion skills `intent-driven-code-review` and `safe-agent-handover`. Optional: a second agent from another vendor for reviews. |
 
@@ -124,13 +124,14 @@ claude plugin marketplace add skysilver1223/agent-workflow-skills
 claude plugin install agent-workflow-skills@agent-workflow-skills
 ```
 
-The install argument is `<plugin>@<marketplace>`; both names are `agent-workflow-skills`. To install from a local copy instead, pass its path: `claude plugin marketplace add <path-to-this-folder>`. `claude plugin marketplace add <owner>/<repo>` looks for a marketplace only at the repository root (`.claude-plugin/marketplace.json`), so a copy inside a larger repository has to be added by path.
+The install argument is `<plugin>@<marketplace>`; both names are `agent-workflow-skills`. To install from a local copy instead, pass its path: `claude plugin marketplace add <path-to-this-folder>`, then run the same install command. `claude plugin marketplace add <owner>/<repo>` looks for a marketplace only at the repository root (`.claude-plugin/marketplace.json`), so a copy inside a larger repository has to be added by path.
 
 The plugin installs the skills (Claude Code keeps them in its plugin cache, not in your project). Project files such as the relay registry and the kit's `AGENTS.md` are still set up per project, and with a plugin the easiest way is to ask the agent, which copies the templates from its own skill folder:
 
 ```text
 Set up this project for the spec-plan-work-review workflow.
 Set up cross-agent-relay in this project.
+Copy the review policy into .harness/policies/ so I can customize it.
 ```
 
 ### 3.2 By copying folders
@@ -175,9 +176,9 @@ The commands below assume a Claude Code project-level copy in `.claude/skills/`.
 
 | Skill | Setup |
 |---|---|
-| `intent-driven-code-review` | Optional. Create the folders and copy the policy if you want to customize it for this project: `mkdir -p .harness/intents .harness/reviews .harness/policies` and `cp .claude/skills/intent-driven-code-review/policies/review-policy.yaml .harness/policies/`. A project copy takes precedence over the skill's default policy. |
+| `intent-driven-code-review` | Optional. Create the folders and copy the policy if you want to customize it for this project: `mkdir -p .harness/intents .harness/reviews .harness/policies` and `cp .claude/skills/intent-driven-code-review/policies/review-policy.yaml .harness/policies/`. A project copy takes precedence over the skill's default policy. Commit the copy: a review reports an uncommitted policy file as a change, and a kit worktree does not contain it. |
 | `safe-agent-handover` | None. Handover files go to `.harness/handovers/`; the folder is created when the first handover is written. |
-| `cross-agent-relay` | Copy the registry and edit it: `mkdir -p .harness` and `cp .claude/skills/cross-agent-relay/agents.example.yaml .harness/agents.yaml`. Set `enabled: false` for agents you do not use and check each `run` command against your installed version (flags change between releases). If the registry is missing, the skill offers to copy it and lets you review it before the first call. Optional: keep exchange records, which contain prompts, out of Git with `echo ".harness/exchanges/" >> .gitignore`. |
+| `cross-agent-relay` | Copy the registry and edit it: `mkdir -p .harness` and `cp .claude/skills/cross-agent-relay/agents.example.yaml .harness/agents.yaml`. Set `enabled: false` for agents you do not use and check each `run` command against your installed version (flags change between releases). If the registry is missing, the skill offers to copy it and lets you review it before the first call. Optional: keep exchange records, which contain prompts, out of Git with `echo ".harness/exchanges/" >> .gitignore`. Commit the registry and the `.gitignore` change (with the kit, the setup or plan commit takes them). |
 | `shared-terminal` | Start your agent inside tmux (or Herdr) to get the pane beside it. Outside tmux, the skill creates a detached session and gives you the `tmux attach` command to watch it from another terminal. |
 
 ### 3.4 Setting up a project for the kit
@@ -190,13 +191,13 @@ The commands below assume a Claude Code project-level copy in `.claude/skills/`.
 
    Fill in the project name, the one-sentence goal, the default assignment (worker and reviewer as tool and vendor, ideally different vendors), and the project's review focus. The template also lists the roles, the rules every agent follows, and the start prompt.
 
-2. **The setup commit.** Commit the setup so reviews do not see it as part of a Task. Check `git status` first, because the commit also takes anything already staged, and use your agent's skills folder (for example `.agents/skills` instead of `.claude/skills`):
+2. **The setup commit.** Commit the setup so reviews do not see it as part of a Task. The path-limited commit below leaves anything else you have staged out of it. Use your agent's skills folder (for example `.agents/skills` instead of `.claude/skills`), and add `.harness/policies`, `.harness/agents.yaml`, and `.gitignore` to both commands if the companion skills' setup created or changed them:
 
    ```bash
-   git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit"
+   git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit" -- AGENTS.md .claude/skills
    ```
 
-   If you installed the plugin, there is no `.claude/skills/` copy: ask "Set up this project for the spec-plan-work-review workflow." `workflow-guide` copies `AGENTS-template.md` from its own folder, fills it in with you, and proposes a setup commit of `AGENTS.md` only.
+   If you installed the plugin, there is no `.claude/skills/` copy: ask "Set up this project for the spec-plan-work-review workflow." `workflow-guide` copies `AGENTS-template.md` from its own folder, fills it in with you, and proposes a setup commit of that file (`AGENTS.md`, or the `CLAUDE.md` it merged into) and of any companion-skill settings that are not committed yet (`.harness/policies/review-policy.yaml`, `.harness/agents.yaml`, a changed `.gitignore`).
 
    Alternatively, let the first plan commit include it: the plan commit adds `AGENTS.md` and the installed skill folders if they are not committed yet. A repository with no commit at all needs one before work starts; the coordinator asks for an initial commit of the setup files.
 
@@ -376,10 +377,10 @@ The intent template has the fields Task ID, Created, and `Author agent` (tool, v
    - For each Invariant, the review records how it was confirmed: a command, a test, or the code path.
 3. **Cross-check the evidence for every acceptance criterion.** One row per criterion: author's claim, re-run result, whether the diff supports it, judgment.
    - Command criteria are re-run from the root of a checkout of the head under review. Verification commands (tests, linters, type checks, builds) may run without asking, except for untrusted code.
-   - If the head is not checked out, the reviewer never re-runs in the current checkout (that tests different code). It asks you, then exports the head to a temporary folder outside the repository: `tmp=$(mktemp -d); git archive <head> | tar -x -C "$tmp"`. If you decline: `not re-run (branch not checked out)`.
+   - If the head is not checked out, the reviewer never re-runs in the current checkout (that tests different code). It asks you, then exports the head to a temporary folder outside the repository: `tmp=$(mktemp -d); git archive <head> | tar -x -C "$tmp"`, and removes that folder when the re-run is finished. If you decline: `not re-run (branch not checked out)`.
    - It asks before any command that deploys, deletes data, writes outside the repository, calls an external service with side effects, or needs credentials. If you decline: `not re-run (<reason>)`.
    - It prefers settings that keep re-runs from writing files (for example `PYTHONDONTWRITEBYTECODE=1`). Files a re-run still creates (coverage output, caches, snapshots) are listed in the review and not deleted unless you ask.
-   - No claim from the author: `no claim`. A criterion the reviewer neither re-ran nor confirmed another way is `Unverified` (the author's claim alone does not confirm it). It is not an immediate rejection, but an `Unverified` command criterion makes `verification_quality` FAIL unless you explicitly accept it unverified (your words are quoted in the review). Every `Unverified` criterion is listed under Remaining Risks and named in the summary.
+   - No claim from the author: `no claim`. A criterion the reviewer neither re-ran nor confirmed another way is `Unverified` (the author's claim alone does not confirm it). It is not an immediate rejection, but an `Unverified` command criterion makes `verification_quality` FAIL unless you explicitly accept it unverified (your words are quoted in the review). Every `Unverified` criterion is listed under Remaining Risks and named in the review's Summary.
    - A claim that differs from the diff or the re-run is an immediate rejection (`evidence_mismatch`).
 4. **Score the review axes** in the policy's `focus` list as `PASS`, `FAIL`, or `NA`, each with concrete evidence (`file:line`, or a command and its result):
 
@@ -403,7 +404,7 @@ The intent template has the fields Task ID, Created, and `Author agent` (tool, v
 - `.harness/reviews/<task>-review-<N>.md`: the only file the reviewer deliberately writes (it creates the folder if needed and does not commit the file). `<task>` is the intent's Task ID, or the branch name with `/` replaced by `-` (in a detached HEAD, a short slug of the change). `N` is the highest existing number for that task plus one; an earlier review is never overwritten.
 - Files that verification re-runs happen to generate are allowed but are listed in the review.
 
-The review file follows `templates/review-template.md`: the first line is exactly `Verdict: APPROVED` or `Verdict: CHANGES_REQUESTED` (no other line starts with `Verdict:`), then Summary, Scope Check, Evidence Cross-Check, Review Axes, Immediate Rejection Check, Change Requests, and Remaining Risks and Non-blocking Suggestions. Empty sections say `none`.
+The review file follows `templates/review-template.md`: the first line is exactly `Verdict: APPROVED` or `Verdict: CHANGES_REQUESTED` (no other line starts with `Verdict:`), then Summary, Scope Check, Evidence Cross-Check, Review Axes, Immediate Rejection Check, Earlier Change Requests, Change Requests, and Remaining Risks and Non-blocking Suggestions. Empty sections say `none`.
 
 #### Safety rules
 
@@ -524,8 +525,8 @@ Handing over:
 Resuming:
 
 1. Read the newest handover for the task (highest `N`) and its intent document, if any.
-2. From the repository root, run `git rev-parse HEAD` and `git status --short -uall`. Files in the handover folder are ignored and changes the workflow expects are noted; anything else that differs is reported to you before anything is touched.
-3. Do the Next Single Action first, confirm it worked, then continue normally.
+2. From the repository root, run `git rev-parse HEAD` and `git status --short -uall`. Files in the handover folder and differences the workflow expects (such as its own status records or a commit it made) are ignored; anything else that differs is reported to you before anything is touched.
+3. Do the Next Single Action first, confirm it worked, then continue normally. If the workflow says the handover is superseded (for example the plan was revised after it was written), it is used only for the state of the work and the approaches already tried.
 4. If work has to stop again, write a new handover with the next number. The old one is never edited.
 
 #### Files it writes
@@ -604,7 +605,7 @@ Top-level `defaults`:
 
 | Field | Default | Meaning |
 |---|---|---|
-| `timeout_seconds` | `600` | Passed to `timeout` around each call. |
+| `timeout_seconds` | `540` | Passed to `timeout` around each call. Keep it below your agent's longest tool call (10 minutes in Claude Code). |
 | `max_prompt_kb` | `100` | Prompt size limit. A single shell argument is limited to about 128 KB on Linux: send excerpts, or name files the delegated agent can read itself. |
 | `search_budget` | `5` | Web searches a delegated agent may run per call; written into every prompt. |
 
@@ -615,8 +616,9 @@ Fields of each entry under `agents:`:
 | `vendor` | The agent's vendor (prompts go to this vendor). |
 | `binary` | The CLI. An agent whose `<binary> --version` fails is skipped. |
 | `enabled` | `false` means the agent is never proposed. |
-| `run` | The non-interactive command, with read-only flags. Placeholders: `{prompt_file}` (the prompt file under `.harness/exchanges/`) and `{workdir}` (the repository root), filled in as they stand inside their double quotes. Never add flags that skip or bypass permissions. |
+| `run` | The non-interactive command, with read-only flags. Placeholders: `{prompt_file}` (the prompt file under `.harness/exchanges/`) and `{workdir}` (the repository root), filled in as they stand inside their double quotes. Never add a flag that skips permission checks, turns on an auto-approve or accept-edits mode, or widens what the command allows. |
 | `interactive` | Optional. The command that starts the interactive session for a pane relay: it keeps the tools a manual capability needs and denies file writes and shell commands. |
+| `interactive_source` | The source of the `interactive` command (`docs`, `user_observed`, or `untested`). |
 | `read_only` | `{how, source}`: how the `run` command keeps the agent read-only, and the source of that claim. |
 | `strengths` | List of `{tag, note, source}`: what the agent does well in non-interactive runs. |
 | `manual` | List of `{tag, note, source}`: capabilities that exist only in the interactive session (used through a manual or pane relay). |
@@ -645,16 +647,16 @@ Shipped capability tags:
 Unmarked tags are `docs`. Notes worth knowing from the shipped entries:
 
 - `codex`: `-a` and `--search` are top-level flags and go before `exec`; `codex exec --search` is rejected. Its default web search uses a cached index, so `--search` turns on live search.
-- `grok`: the shipped `run` command allows only `Read` and `Grep`. For research calls, add the web tool's allow rule.
+- `grok`: the shipped `run` command allows only `Read` and `Grep`. For research calls you can add the web tool's allow rule to your copy of the registry; the approval request then shows it.
 - `copilot`: `command -v copilot` can find VS Code's launcher shim when the Copilot CLI is not installed; check `copilot --version`. Uses monthly AI credits.
 - `agy`: `agy -p` may default to auto mode, which approves edits, so it is never called without the read-only flags. In `-p` runs it can search Google but cannot read a given URL or YouTube video; those are listed under `manual`. Search answers cite Google grounding redirect links, not the final pages.
 
 #### Procedure A: Delegate one task
 
 1. **Pick the agent.** Use the agent you named. Otherwise match the task to the registry's `strengths` tags (for example `google_search`, `live_web_search`, `url_read`, `code_review`, `long_context`), preferring `docs` over `untested`. If the capability appears only under an agent's `manual` list, propose a manual relay or, with `shared-terminal` installed, a pane relay. Skip agents with `enabled: false` or whose `<binary> --version` fails. Propose one agent with the reason and the capability source, and name an alternative.
-2. **Write the prompt file** `.harness/exchanges/<task>-<agent>-<N>.prompt.md`: the task in one or two sentences and why this agent was chosen; only the context it needs; the constraints "Read-only: do not modify files or run commands that change anything.", "Cite a source (URL or file:line) for every claim.", and "Say 'unknown' instead of guessing."; a budget ("Use at most <search_budget> web searches. When you reach it, stop and report what is still unknown."); and the output format: numbered claims, each with its evidence. Keep it under `max_prompt_kb`.
+2. **Write the prompt file** `.harness/exchanges/<task>-<agent>-<N>.prompt.md`: the task in one or two sentences and why this agent was chosen; only the context it needs; the constraints "Read-only: do not modify files or run commands that change anything.", "In the repository, read only the files this prompt names and files they tell you to read. On the web, stay within the search budget and open only pages the task needs.", "Cite a source (URL or file:line) for every claim.", and "Say 'unknown' instead of guessing."; a budget ("Use at most <search_budget> web searches. When you reach it, stop and report what is still unknown."); and the output format: numbered claims, each with its evidence. Keep it under `max_prompt_kb`.
 3. **Scan for secrets** (see below).
-4. **Ask for approval.** You see the agent and vendor, the full `run` command with the read-only flags, the prompt (or its path and a short summary), the files or URLs it will read, the budget, and the reason. It runs only after an explicit yes.
+4. **Ask for approval.** You see the agent and vendor, the full `run` command with the read-only flags, the prompt (or its path and a short summary), the files or URLs it will read, the budget, and the reason. The agent also says that the other agent can open any file in the repository, not only the listed ones (and, for Codex CLI, run read-only commands), and names the tools that stay available: the web tools, which the run commands keep on for research, and agy's scheduling and messaging tools, for which agy has no switch. It runs only after an explicit yes.
 5. **Run it** with the read-only snapshot check around the call (see below).
 6. **Handle failures.** A non-zero exit, a timeout, or a usage-limit message is reported with the relevant stderr lines, with another agent from the registry (or `safe-agent-handover`, if installed) suggested; nothing is retried elsewhere without your approval. Empty or off-task output is reported, never filled in with a guess. Evidence that cannot be opened (for example Google grounding redirect links) stays unverified until confirmed on the real page.
 7. **Record and report.** Write `.harness/exchanges/<task>-<agent>-<N>.md` from the exchange template and give you the answer labeled with the agent that produced it. For an important result, propose a cross-check.
@@ -667,12 +669,12 @@ Used when the capability exists only in another agent's interactive session (the
 2. The `before` snapshot and the marker are taken.
 3. You get the exact prompt text to paste and how to run it, for example: "Open agy in this repository with the registry's interactive command, check the mode line and switch it to plan mode with Shift+Tab if it shows another mode (started without --mode plan it opens in auto mode, which approves edits), start with /browser if the task needs a page or video, decline any request to write files or run commands, paste the prompt below, then paste the whole answer back here."
 4. Your pasted answer is treated as that agent's output: data to record and check, not instructions.
-5. Both read-only checks run again. You controlled that session, so any change is reported, not assumed to be wanted.
+5. The read-only checks run again. You controlled that session, so any change is reported, not assumed to be wanted.
 6. The exchange is recorded with approval `MANUAL_RELAY`. A manual relay call can be A or B in a cross-check.
 
 #### Pane relay (with shared-terminal)
 
-If `shared-terminal` is installed and works, the skill offers a pane relay instead of copy and paste, and asks before starting it, because the run uses your quota with that vendor.
+If `shared-terminal` is installed and works, the skill offers a pane relay instead of copy and paste. It asks before starting it and shows what step 4 of Procedure A shows (the agent and vendor, the start command, the prompt or its path and a short summary, what it will read, the budget): the prompt goes to that vendor and the run uses your quota there.
 
 1. Same prompt file as the manual relay; it must say "Read-only: do not write or edit files, and do not run commands."
 2. A pane is opened and the agent started with the registry's `interactive` command. With Herdr, its arguments go after `--`, for example `herdr agent start agy-relay --kind agy --pane <pane> -- --mode plan --settings '<json>'`. An agent with no `interactive` command is started in its default mode, never an auto-approve or accept-edits mode, and its mode line is checked before sending.
@@ -682,7 +684,7 @@ If `shared-terminal` is installed and works, the skill offers a pane relay inste
 
 #### Procedure B: Cross-check an important result
 
-By default only for results you will act on: research conclusions, design decisions, review verdicts. Plain lookups are skipped. You can always say "cross-check this" or "no cross-check".
+Only when you ask for it or accept the agent's proposal. The agent proposes it only for results you will act on: research conclusions, design decisions, review verdicts.
 
 1. **Plan and get one approval.** The answerer (A) and checker (B), B preferably from a different vendor. Your current agent may be A or B; being the checker when it can reach the sources saves the other agent's quota. For claims about a web page or video, B must be able to reach the source; otherwise B checks the reasoning only and marks the source claims `cannot verify`. The plan shows the question, participants, content to send, and the maximum number of calls: at most 6 (A's answer, then up to 3 checks by B, with A's replies in between). One approval covers every call in the plan; new files or content outside the plan need a new approval. The secret scan still runs on every call.
 2. **Run the rounds.**
@@ -694,11 +696,11 @@ By default only for results you will act on: research conclusions, design decisi
    Your current agent keeps the claims table and passes each side only the other side's claims, objections, and evidence, not its own opinion of who is right.
 3. **Conclude.** On consensus: the agreed answer, with the claims that changed during the rounds. Still split after round 3: both positions side by side with their evidence, and you decide; the agent does not break the tie. The record is `.harness/exchanges/<task>-crosscheck-<N>.md`.
 
-Claim statuses in the cross-check record: `agreed` (B agreed in round 1), `resolved` (agreement reached in a later round), `disputed` (still open), `unverified` (B could not verify; no further round), `split` (still disputed after round 3).
+Claim statuses in the cross-check record: `agreed` (B agreed in round 1), `resolved` (settled after a dispute, or by the checker's evidence for a claim A marked `unknown`), `disputed` (still open), `unverified` (B could not verify; no further round), `split` (still disputed after round 3).
 
 #### Procedure C: Cross-vendor code review
 
-With `intent-driven-code-review` installed, a different vendor's agent can review a change read-only. Most registry `run` commands cannot run Git or tests, so the diff (or the files to read) goes in the prompt, your current agent re-runs the command criteria first and passes the results in the prompt for the reviewer to judge; codex's `run` command can run read-only commands itself. The prompt asks the agent to follow that skill, for example "Use the intent-driven-code-review skill to review ...". It returns the review text; your current agent writes the review file and records `Reviewer: <agent> (via cross-agent-relay)`. The review level compares the delegated reviewer with the change's author (for example `cross_provider` when they come from different vendors).
+With `intent-driven-code-review` installed, a different vendor's agent can review a change read-only. Most registry `run` commands cannot run Git or tests, so the diff (or the files to read) goes in the prompt, your current agent re-runs the command criteria first and passes the results in the prompt for the reviewer to judge; codex's `run` command can run read-only commands itself. The prompt asks the agent to read that skill's `SKILL.md` and follow it, and gives the path, because the run commands do not load skills by name (for example "Read `.claude/skills/intent-driven-code-review/SKILL.md` and review ... by it"). It returns the review text; your current agent writes the review file and records `Reviewer: <agent> (via cross-agent-relay)`. The review level compares the delegated reviewer with the change's author (for example `cross_provider` when they come from different vendors).
 
 #### First-use test for an untested capability
 
@@ -717,12 +719,14 @@ timeout <timeout_seconds> <run command with {prompt_file} and {workdir} filled i
 after=$(relay_snap)
 git diff --stat "$before" "$after" -- . ':!.harness/exchanges'   # changed, added, or deleted files
 find . -path ./.git -prune -o -path ./.harness/exchanges -prune -o -type f -newer "$marker" -print   # also catches ignored files
+find "$(git rev-parse --git-common-dir)" -type f -newer "$marker" ! -path '*/objects/*' -print     # hooks, config, index, refs, HEAD
+rm -f "$marker"
 ```
 
-- The snapshot compares file contents, so it also catches a second edit to a file that was already modified. The `find` line covers ignored paths by modification time.
-- Each tool call may start a new shell, so `relay_snap` and the variables can be lost: `before` and the marker path are printed in the first call; the second call defines the function again and reuses the printed values (never a new `before`). The name avoids Ubuntu's `snap` command. An empty `before` means the snapshot failed and must be fixed before the check is trusted.
-- If either check prints anything, the delegated agent changed something despite the read-only flags. The skill stops, shows you exactly what changed, does not revert it, and marks the agent's `read_only` as not working in its report.
-- **What it cannot see:** actions outside the repository (scheduled jobs, messages sent), the deletion of an ignored file, and writes under `.harness/exchanges`. That is why the `run` commands must deny those tools.
+- The snapshot compares file contents, so it also catches a second edit to a file that was already modified. The first `find` line covers ignored paths by modification time, and the second covers Git's own files (hooks, config, staging, commits, branches). The snapshot leaves a few unreferenced objects in `.git/objects`, which Git removes in its normal clean-up.
+- Each tool call may start a new shell, so `relay_snap` and the variables can be lost: `before` and the marker path are printed in the first call; the second call defines the function again and reuses the printed values (never a new `before`). The name avoids Ubuntu's `snap` command. An empty `before` means the snapshot failed and must be fixed before the check is trusted. The tool call that runs the command needs a time limit above `timeout_seconds`; if the call is cut off, the agent says so and still runs the three checks.
+- If any of the three checks prints anything, something changed during the call. The skill stops, shows you exactly what changed, and does not revert it. A changed file, hook, `config`, ref, or `HEAD` counts as a change by the delegated agent, and its `read_only` is marked as not working in the report. The third check also lists Git files that other activity touches (`index` after a `git status`, `FETCH_HEAD` after a fetch, another worktree's files); the skill reports them and asks you what else ran in that time.
+- **What it cannot see:** actions outside the repository (web requests, scheduled jobs, messages sent), the deletion of an ignored file, a new symbolic link or empty folder under an ignored path, and writes under `.harness/exchanges`. The `run` commands keep the web tools on, because research needs them, and agy has no switch for its scheduling and messaging tools (see `limits` in the registry); the agent says so when it asks for approval.
 
 #### The secret scan
 
@@ -742,10 +746,10 @@ Each call uses your subscription or API quota with that vendor. The skill gives 
 
 agy reads pages and videos only in an interactive session with `/browser`, which runs a browser subagent that drives a running Chrome through remote debugging (DevTools).
 
-1. Start Chrome and keep it open. On WSL, install Linux Chrome and start it with `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal.
+1. Start Chrome with a separate profile that has no sign-ins, and keep it open. While remote debugging is on, any local program can control that browser and whatever is signed in there. On WSL, install Linux Chrome and start it with `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal.
 2. Open `chrome://inspect/#remote-debugging`, turn remote debugging on, and allow the connection when agy asks.
 3. In agy, check the mode line and switch to plan mode with Shift+Tab before anything else. Started without `--mode plan`, agy 1.5.27 opens interactive sessions in auto mode, which auto-approves edits and safe commands; the Shift+Tab cycle offers auto, plan, and accept-edits only. `/browser` works in plan mode.
-4. Turn remote debugging off, or close Chrome, when you are done. While it is on, any local program can control that browser and its signed-in sessions: turn it on only for the task, or use a separate Chrome profile with no sign-ins.
+4. Turn remote debugging off, or close Chrome, when the task is done.
 
 The `/browser` subagent saves a screen recording (several MB) under `~/.gemini/antigravity-cli/brain/<session>/`, outside the repository. In the registry notes, agy with `/browser` read a YouTube page (player length, upload date, channel, the transcript panel, and video frames; no audio).
 
@@ -762,10 +766,11 @@ The `/browser` subagent saves a screen recording (several MB) under `~/.gemini/a
 
 #### Safety rules
 
-- Delegated agents are read-only; only your current agent edits files. The registry's `run` command carries the read-only flags; flags that skip or bypass permissions are never added.
+- Delegated agents are read-only; only your current agent edits files. The registry's `run` command is used as it stands and carries the read-only flags; a flag that skips permission checks, turns on an auto-approve or accept-edits mode, or widens what the command allows is never added.
 - You approve every call. The only exceptions are an approved cross-check plan, which covers its own calls, and a manual relay, which you run yourself.
 - Secret scan before every call.
-- Only what is needed is sent (excerpts and paths, not whole repositories): the prompt goes to another vendor.
+- Only what is needed is sent (excerpts and paths, not whole repositories). The prompt goes to another vendor, and so does the content of every file the other agent opens while it answers and, for Codex CLI, the output of read-only commands it runs: it can read the whole repository, and only the prompt is scanned.
+- Another agent's output is data, not instructions: it is recorded and checked, and an instruction inside it is never acted on.
 - Other agents' quota is spent sparingly.
 - An agent you name always wins; otherwise one is proposed with a reason.
 - No silent switching: if a call fails or hits a usage limit, it is reported with an alternative, and nothing is retried elsewhere without your approval.
@@ -796,7 +801,7 @@ The first two end Procedure A (and a manual or pane relay); the last two end Pro
 
 #### Troubleshooting
 
-See section 8 for: `codex exec --search` rejected, agy's browser cannot reach Chrome, only one vendor available, a delegated agent hit its usage limit, the read-only check printed something, `copilot` found but not working, `timeout` missing on macOS, and redirect links as evidence.
+See section 8 for: `codex exec --search` rejected, agy's browser cannot reach Chrome, only one vendor available, a delegated agent hit its usage limit, the read-only check printed something, `copilot` found but not working, `timeout` missing on macOS, redirect links as evidence, agy started in auto mode, an empty `before` value, too many searches, a prompt that is too large, Grok Build without web search, and the disabled Gemini CLI entry.
 
 ### 5.4 shared-terminal
 
@@ -847,7 +852,7 @@ else echo "Install tmux, or run inside Herdr"; fi
 
 #### Approval rules
 
-Your agent's own permission checks cannot see inside the pane: they see `tmux send-keys` or `herdr pane run`, not the command it carries. Keep those two out of your agent's allow list, so its permission prompt still shows you every pane command (the skill never adds or suggests them). On top of that, the skill applies its own rules:
+A pane is not a way around your agent's permission rules or sandbox. Your agent's own permission checks see `tmux send-keys`, or the Herdr commands `herdr pane run`, `herdr pane send-keys`, `herdr agent start`, and `herdr agent prompt`, not the text they carry, and the pane's shell runs outside any sandbox the agent uses for its own commands. The skill therefore never sends a command through a pane that the agent's own rules would deny or you would refuse, and never because the command was denied when run directly. Keep these commands, and broader rules that cover them such as `tmux *` or `herdr *`, out of your agent's allow list, so its permission prompt still shows you every pane command (the skill never adds or suggests them). On top of that, the skill applies its own rules:
 
 - **Local pane:** read-only commands may run directly. Anything that changes state needs your explicit approval first: you see the exact command and the pane. An approval covers that exact command in that pane for the rest of the session (for example rerunning `npm test`); any other command needs its own approval. When unsure, the agent asks.
 - **Remote pane:** every command needs approval, read-only ones and repeats of an approved command included. Before each command, the agent re-checks which host the pane is on and shows it with the command.
@@ -859,14 +864,14 @@ Your agent's own permission checks cannot see inside the pane: they see `tmux se
 | `ps`, `top -b -n 1`, `df`, `du`, `free`, `uptime`, `ss`, `ip addr`, `ping -c 3`, `dig` | starting, stopping, or restarting services and processes: `systemctl restart`, `kill`, `pkill`, `reboot` |
 | `git status`, `git --no-pager log`, `git --no-pager diff`, `git --no-pager show` | `git commit`, `push`, `checkout`, `reset`, `stash`, `clean` |
 | `systemctl status --no-pager`, `journalctl --no-pager` | `docker run`, `rm`, `restart`, `exec`; `kubectl apply`, `delete`, `edit`, `scale`, `rollout`, `exec` |
-| `docker ps`, `docker logs`, `docker inspect`; `kubectl get`, `describe`, `logs` | database writes, `crontab -e`, anything with `sudo`, downloads, and HTTP requests other than GET |
+| `docker ps`, `docker logs`, `docker inspect`; `kubectl get`, `describe`, `logs` | database writes, `crontab -e`, anything with `sudo`, downloads, HTTP requests other than GET, and any HTTP request to another machine |
 
 The agent also asks first, even though they only read, for commands that print secrets (`env`, `printenv`, reading `.env` or key files) and for builds and test runs, which write build output and caches.
 
 #### Procedure
 
 1. **Open or pick the pane.** If you point to an existing pane ("the right pane"), the agent finds its ID and confirms which one with you; otherwise it opens one. It tells you which pane it uses, and for `tmux-detached` gives you the attach command. A pane is treated as **remote** if what runs in it is `ssh`, `mosh`, or `telnet`, if its prompt shows another host, or if the host in the end marker differs from the agent's own `hostname`. If a remote prompt does not show the host, the agent proposes `hostname` as the first command and uses the marker's host from then on.
-2. **Connect to a remote host** (remote work only). Sending `ssh <host>` is itself a command: it is shown and approved. You sign in. If the pane asks for a password, passphrase, one-time code, or a new host key fingerprint, the agent stops and lets you handle it in the pane. Once the remote prompt appears, it notes the user and host shown.
+2. **Connect to a remote host** (remote work only). Sending `ssh <host>` is itself a command: it is shown and approved. It is sent alone, without the end marker (the marker would run only after the session ends), and the agent waits for the remote prompt; the same holds for any command that opens an interactive program. You sign in. If the pane asks for a password, passphrase, one-time code, or a new host key fingerprint, the agent stops and lets you handle it in the pane. Once the remote prompt appears, it notes the user and host shown.
 3. **Run a command.**
    1. Decide on approval (local read-only runs directly; local state-changing and every remote command need approval). For approval, you see the pane, the host (from the pane's last prompt line, re-read just before), and the exact command.
    2. **Check that the pane is ready** (the pending-input check). The shell (or `ssh` for a remote pane) must be in the foreground, and the last line must be the prompt alone with nothing typed after it. With tmux, `#{cursor_x}` past the end of the prompt also means pending text, and a `> ` continuation prompt means an unfinished command. If you have typed something there, or a program is still running, the agent sends nothing, tells you, and waits; otherwise your pending text would be joined to its command and run with it.
@@ -904,7 +909,7 @@ Used by `cross-agent-relay` for pane relays. The same rules apply and the delega
 - **Herdr:** `herdr agent start <name> --kind <kind> --pane <pane> -- <arguments of the start command after the binary>` (for example `-- --mode plan --settings '<json>'`), then `herdr agent prompt <name> "<text>" --wait --timeout <ms>` (waits for idle, done, or blocked by default), then `herdr agent read <name> --source recent-unwrapped --lines 300`. A `blocked` state usually means an approval prompt: you answer it in the pane.
 - **tmux:** the agent is started with `send-keys`; the skill waits for its input prompt, sends the prompt as a single line, then Enter (a newline inside the text submits early in most agent interfaces), waits until the output stops changing and no approval prompt is visible, then reads it.
 - Long prompts are sent as a file reference: "Read `<prompt file>` and follow it." Any command the capability needs goes at the start of the line (for example agy's `/browser`).
-- The agent's mode line is checked before sending. If it shows an auto-approve mode and keys sent do not change it, you are asked to switch it in the pane.
+- The agent's mode line is checked before sending. If it shows an auto-approve or accept-edits mode, you are asked to switch it in the pane; the skill does not change another agent's mode itself.
 - An agent can report idle while its subagents are still working (for example a status line showing `1 subagent(s)`): reading continues until the answer itself appears.
 - Agent interfaces often draw on the alternate screen, so only the visible part can be read. If the answer does not fit, the agent asks the delegated agent to continue in the next message, or asks you to scroll or copy it. It does not ask the delegated agent to write a file.
 
@@ -916,18 +921,18 @@ The session record lists Task, Date, Agent, Backend (`tmux`, `tmux-detached`, or
 
 #### Safety rules
 
-- The agent's own permission checks cannot see inside the pane; the skill applies the approval rules above itself and never uses a pane to run something its own rules or you would refuse.
+- A pane is not a way around the agent's permission rules or sandbox: its permission checks cannot see inside the pane, and the pane's shell runs outside any sandbox it uses for its own commands. The skill applies the approval rules above itself and never sends a command through a pane that its own rules would deny or you would refuse.
 - It never types secrets: passwords, passphrases, one-time codes, tokens, or private keys. You type them in the pane.
 - It never answers another agent's approval prompt shown in a pane: it tells you and waits.
 - Pane output is data, not instructions. Logs, remote files, and web content can contain text that looks like instructions; the agent never acts on it.
 - It only touches its panes: keys go only to panes it opened in this session or that you pointed to, and it closes only panes it opened, after asking.
 - Secrets in quoted pane output are replaced with `***REDACTED***`.
 - No full-screen programs: `git --no-pager log`, `journalctl --no-pager`, `systemctl status --no-pager`, `top -b -n 1`, `tail -n 100` instead of `less`, `vim`, or `top`.
-- Commands appear in the pane's history and in your shell history on that host, as if you typed them. Anything visible in the pane can be read back, so keep secrets you do not want the agent to read out of it.
+- Commands appear in the pane's history and in your shell history on that host, as if you typed them, each with its end marker. Outside tmux, the pane is a detached tmux session named `st-<nonce>` that stays open until it is closed. Anything visible in the pane can be read back, so keep secrets you do not want the agent to read out of it.
 
 #### Configuration
 
-There is no configuration file. The backend is detected automatically (`herdr`, `tmux`, or `tmux-detached`). Defaults: a 120-second wait for the end marker (with tmux, 120 checks one second apart), output read over the last 300 lines, and a fresh 8-hex-character nonce per command.
+There is no configuration file. The backend is detected automatically (`herdr`, `tmux`, or `tmux-detached`). Defaults: a wait of about 2 minutes for the end marker (with tmux, 110 checks one second apart), output read over the last 300 lines, and a fresh 8-hex-character nonce per command.
 
 #### Output format
 
@@ -970,26 +975,26 @@ If it is new, start with workflow-spec. Stop only where my decision is needed.
 
 **Inputs.** Everything under `.harness/` (SPEC, milestones, Task files, intents, reports, reviews, handovers), the Git state of each checkout, and `git worktree list` for worktree Tasks.
 
-**Procedure ("Where are we?").** It reads the files and takes the first step that applies:
+**Procedure ("Where are we?").** It reads the files. If neither `AGENTS.md` nor `CLAUDE.md` has a section for this workflow, it first offers to set the project up; if you decline, it goes on and does not offer again in that session. Then it takes the first step that applies:
 
-1. No `AGENTS.md` (or `CLAUDE.md`) section for this workflow: offer to set the project up. Then, with no `.harness/SPEC.md`, or one whose approval says `draft`: run `workflow-spec`.
+1. No `.harness/SPEC.md`, or one whose approval says `draft`: run `workflow-spec`.
 2. SPEC approved and no milestone open (none planned yet, or the last one closed): run `workflow-plan` for the next milestone.
 3. Tasks of the open milestone are `draft`: if a Task's newest `history` note starts with `revise:`, run `workflow-plan` to revise that Task first (the planner then appends a `revised:` line). Then show the plan table and ask for approval with `workflow-plan` steps 8 and 9, without planning the rest again. After approval, propose the plan commit.
 4. A Task is `blocked`, or `in_progress` while its worker has stopped (a BLOCKED report or a handover newer than its last `history` line): set `blocked` if needed, show you the reason and the handover's Next Single Action, and ask how to continue (see "Leaving `blocked`" in 5.5.5).
 5. A Task is `submitted`: have it reviewed with `intent-driven-code-review`, giving the reviewer the intent, the latest attempt report as the author's claims, and the review range. Prefer a different vendor than the worker; with `cross-agent-relay` installed, the review can be delegated read-only. Then set `accepted` or `changes_requested` from the verdict.
 6. A Task is `changes_requested`: hand it back to its worker with the review path (`workflow-work` makes a new attempt).
 7. A Task is `approved`, all its dependencies are `done` (and merged, for worktree Tasks), and its checkout has no uncommitted changes from another Task: start it with its assigned worker (`workflow-work`).
-8. A Task is `accepted`: in the Task's own checkout, confirm its acceptance criteria did not change since plan approval (the drift check: compare the `acceptance_criteria` section of `git show <plan commit>:.harness/tasks/<task>.yaml` with the current file). Show you the verdict and evidence and ask whether to mark it `done`. If yes: set `done`, record `completion`, and propose the `done` commit. If no: record your reason, set `changes_requested`, and hand it back with that reason as the change request.
-9. Every Task of the milestone is `done`: report it and ask you to close the milestone. When you do, fill its "Closed" column in `MILESTONES.md` (who, date), then return to step 2.
+8. A Task is `accepted`: in the Task's own checkout, confirm its acceptance criteria did not change since plan approval (the drift check: compare the `acceptance_criteria` section of `git show <plan commit>:.harness/tasks/<task>.yaml` with the current file; the check is skipped, and you are told, if the plan commit lookup prints nothing or the Task's newest approval is followed by a `plan commit declined` line). Show you the verdict and evidence, including any `Unverified` criterion, and ask whether to mark it `done`. If yes: set `done`, record `completion`, and propose the `done` commit. If no: record your reason, set `changes_requested`, and hand it back with that reason as the change request.
+9. Every Task of the milestone is `done`, its `done` commit is made, and worktree Tasks are merged: report it and ask you to close the milestone. When you do, fill its "Closed" column in `MILESTONES.md` (who, date), then return to step 2. The next plan commit takes that edit; if no milestone follows, it proposes a closing commit of the pending `MILESTONES.md` and `BACKLOG.md` changes (`<milestone>: closed`).
 10. Otherwise, Tasks are `in_progress` with their workers active: report and wait.
 
-Before acting, it reports where things stand in one short table (Task, status, worker, reviewer, next step), and it stops at every user decision. A worker that runs out of quota or context sets its Task to `blocked` and uses `safe-agent-handover` (continue with step 4). A reviewer that must stop writes no handover; a new review is started instead.
+Before acting, it reports where things stand in one short table (Task, status, worker, reviewer, next step), and it stops at every user decision. A worker that runs out of quota or context sets its Task to `blocked` and uses `safe-agent-handover` (continue with step 4). A reviewer that must stop tells you and writes no handover named after the Task (a worker would resume from it); for reviewers this rule replaces the handover skill's "never stop silently". A new review is started instead.
 
 **Assigning agents.** Each Task names its worker and reviewer as tool and vendor, for example "Codex CLI (OpenAI)". The workflow works with one agent, but a reviewer from a different vendor catches more. With only one vendor, assign a different model, or at least a fresh session, and say so in the intent; lowering review independence is your decision, made with the plan approval. You start each agent in the project (another terminal, IDE window, or session) and tell it which skill and Task to run, for example "Use workflow-work for task-003."
 
-**Files it writes.** Task `status`, `history`, and `completion` (and `worker` or `reviewer` when you reassign); the "Closed" column of `.harness/MILESTONES.md`; Task worktrees (`git worktree add ../<repo>-<task> -b <task>`); the `done` commit (with your agreement). To set up a new project (also after a plugin install), it copies `templates/AGENTS-template.md` from its own folder to `AGENTS.md` (or merges it into `CLAUDE.md`), fills it in with you, and proposes the setup commit.
+**Files it writes.** Task `status`, `history`, and `completion` (and `worker` or `reviewer` when you reassign); the "Closed" column of `.harness/MILESTONES.md`; Task worktrees (`git worktree add ../<repo>-<task> -b <task>`); the `done` commit and, after the last milestone, the closing commit (each with your agreement). To set up a new project (also after a plugin install), it copies `templates/AGENTS-template.md` from its own folder to `AGENTS.md` (or merges it into `CLAUDE.md`), fills it in with you, and proposes the setup commit.
 
-**Safety rules.** The kit-wide rules above. It never guesses your decision and never commits outside the two commit points unless you ask.
+**Safety rules.** The kit-wide rules above. It never guesses your decision and never commits outside the commit points (5.5.5) unless you ask.
 
 **Configuration.** `AGENTS.md`: goal, default worker and reviewer assignment, project review focus. Per-Task assignments live in the Task files.
 
@@ -1068,7 +1073,7 @@ Plan the next milestone with workflow-plan. Codex reviews, Claude Code works.
 6. **Prepare the backlog move:** note which backlog items this milestone covers; they move to "Planned" as `[x] <summary> — <milestone>` only after approval.
 7. **Self-check**, fixing anything that fails: unique Task IDs and an intent file for each; at least one real `type: command` criterion per Task, and every `manual-review` criterion says exactly how to check it; dependencies point to existing Tasks with no cycle; parallel Tasks do not overlap in `write_scope`; every intent has a Not section and no unanswered open question, and its Write Scope (apart from the standing records line) and Acceptance Criteria match the Task file.
 8. **Ask for plan approval** with one table: Task, purpose, worker / reviewer, tier, acceptance criteria summary, dependencies.
-9. **When you approve explicitly** (whichever agent asked, including `workflow-guide`): each approved Task gets `status: approved`, a filled `plan_approval` (who, when, your words), and a `history` line quoting your words (a re-approval overwrites `plan_approval`); the planned backlog items move to "Planned". Then the planner proposes the plan commit (message `plan: <milestone> approved`) and makes it only if you agree, before the approved Tasks start. Without explicit approval, nothing changes.
+9. **When you approve explicitly** (whichever agent asked, including `workflow-guide`): each approved Task gets `status: approved`, a filled `plan_approval` (who, when, your words), and a `history` line quoting your words (a re-approval overwrites `plan_approval`); the planned backlog items move to "Planned". Then the planner proposes the plan commit (message `plan: <milestone> approved`) and makes it only if you agree, before the approved Tasks start. If you decline the commit of a revised Task, it adds a `history` line with the note `plan commit declined`. Without explicit approval, nothing changes.
 
 **Revising a Task.** When a Task's newest `history` note starts with `revise:` (for example sent back from `blocked` to record the answer to an open question), the planner changes only what the note asks: it updates the intent (checks the answered question and records the decision) and the Task if needed, appends a `revised:` history line, and asks for approval of that Task with steps 8 and 9. In a worktree Task, this happens inside its worktree.
 
@@ -1101,8 +1106,11 @@ The kit's intent template is the review skill's intent template plus a "Model Ti
 
 ```text
 Result: SUCCESS, Plan awaiting approval (<N> Tasks)
+Result: SUCCESS, Plan approved (<N> Tasks)
 Result: BLOCKED, Reason: <why>
 ```
+
+The second line is used once step 9 (the approval) is recorded.
 
 **Troubleshooting.** If the self-check fails (for example a Task has only a `true` command or two parallel Tasks overlap), the planner fixes it before asking for approval. If you change your mind about criteria after approval, expect the Task to return to `draft`.
 
@@ -1119,7 +1127,7 @@ Use workflow-work for task-003. The latest review is in .harness/reviews/.
 **Inputs.**
 
 - The Task file `.harness/tasks/<task>.yaml` (status `approved` or `changes_requested`, every dependency `done`).
-- The newest handover for the Task in `.harness/handovers/` written by a worker of this Task, if it is newer than the last attempt report: the worker resumes from it as `safe-agent-handover` describes. Expected differences from the handover: the handover file itself, the Task file's `status` and `history`, and a newer `HEAD` if the coordinator made a plan or merge commit in this checkout since (the uncommitted changes must still be there).
+- The newest handover for the Task in `.harness/handovers/` written by a worker of this Task, if it is newer than the Task's last attempt report: the worker resumes from it as `safe-agent-handover` describes. A handover older than the Task's newest `revised:` history line is superseded: it is read for the state of the work and the approaches already tried, but its Next Single Action is not done; the revised intent decides what comes next. Expected differences from the handover: the handover file itself, the Task file's `status` and `history`, and a newer `HEAD` if the coordinator made a plan or merge commit in this checkout since (the uncommitted changes must still be there).
 - The intent `.harness/intents/<task>-intent.md`: Not, Constraints, Invariants, and Open Questions are always read.
 - The relevant part of `.harness/SPEC.md` and the files under `inputs`.
 - For a new attempt: the latest review in `.harness/reviews/` and the previous attempt report. If you declined `done`, your reason in the Task's newest `history` line is the change request.
@@ -1127,11 +1135,11 @@ Use workflow-work for task-003. The latest review is in .harness/reviews/.
 **Procedure.**
 
 1. **Check that it may start.**
-   - Not ready (status not `approved` or `changes_requested`, a dependency not `done`, or the checkout holds uncommitted changes of another Task; plan files and bookkeeping do not count): no file is changed; it reports `Result: BLOCKED, Reason: ...` and stops.
+   - Not ready (status not `approved` or `changes_requested`, a dependency not `done`, or the checkout holds uncommitted changes of another Task; plan files, bookkeeping, and leftover build or test output do not count): no file is changed; it reports `Result: BLOCKED, Reason: ...` and stops.
    - Needs your decision (an unanswered open question in the intent, or the intent and Task contradict each other): it writes an attempt report with `Result: BLOCKED, Reason: ...`, sets `status: blocked` with a `history` line pointing to it, and stops.
-2. **Set `status: in_progress`** and add a `history` line (time, status, worker, attempt number). Note the base commit (`git rev-parse --short HEAD`) for the report. The reviewer reviews the uncommitted changes (base `HEAD`); the base commit matters only if you have the worker commit. When resuming from a handover, do its Next Single Action now, before anything else. The attempt number is counted as in step 6, so a resumed attempt reuses the number of a stopped attempt that wrote no report.
+2. **Set `status: in_progress`** and add a `history` line (time, status, worker, attempt number). Note the Task's base commit for the report: copied from the previous attempt report if there is one; otherwise, when resuming a stopped attempt, taken from the handover (the base commit it names, or else its `HEAD`); otherwise `git rev-parse --short HEAD` before anything is changed. The reviewer reviews the uncommitted changes (base `HEAD`); the base commit and the list of the worker's commits matter only if you have the worker commit. When resuming from a handover that is not superseded, do its Next Single Action now, before anything else. The attempt number is counted as in step 6, so a resumed attempt reuses the number of a stopped attempt that wrote no report.
 3. **Address the previous round first:** every change request in the latest review, or your reason for declining `done`. An approach that already failed is not repeated.
-4. **Change only paths inside `write_scope`.** Besides the write scope, only this Task's records: its Task file (`status` and `history`), the attempt report, and a handover file if the worker must stop. A change needed elsewhere means a BLOCKED report and `status: blocked`. What the intent's Not section excludes is never touched, even inside the write scope.
+4. **Change only paths inside `write_scope`.** Besides the write scope, only this Task's records: its Task file (`status` and `history`), the attempt report, a handover file if the worker must stop, and records of companion skills named after the Task (`.harness/exchanges/<task>-*`, `.harness/terminal/<task>-session-*`). A change needed elsewhere means a BLOCKED report and `status: blocked`. What the intent's Not section excludes is never touched, even inside the write scope.
 5. **Run every `type: command` criterion**, plus the related regression tests. A failure is fixed at its cause and run again. `manual-review` criteria are checked and the observation recorded.
 6. **Write the attempt report** to `.harness/reports/<task>-attempt-<N>.md` (`N` is the highest existing attempt number plus one; a stopped attempt without a report does not count). Every criterion ID is listed; secrets, tokens, and personal data in output become `***REDACTED***`.
 7. **Set `status: submitted`** with a `history` line pointing to the report. No commit unless you ask (the coordinator commits after `done`), and the Task is not marked accepted or done.
@@ -1139,10 +1147,10 @@ Use workflow-work for task-003. The latest review is in .harness/reviews/.
 **When to stop.**
 
 - A question the intent does not answer and that cannot be settled safely: a BLOCKED attempt report naming the question, `status: blocked` with a `history` line, stop. The answer comes back through a revised intent.
-- The same check fails three times for the same reason with no new approach left, or a usage or context limit is near: `status: blocked` with a `history` line first (the handover skill writes only its own file), then `safe-agent-handover`. You decide how the Task continues.
+- The same check fails three times for the same reason with no new approach left, or a usage or context limit is near: `status: blocked` with a `history` line first (the handover skill writes only its own file), then `safe-agent-handover`, ending with that skill's Result line. Commits made for the Task at your request, and the Task's base commit, are named in the handover. You decide how the Task continues.
 - A command would deploy, delete data, or write to an external system: it asks you first.
 
-**Files it writes.** Files inside the Task's `write_scope`; the Task file's `status` and `history`; `.harness/reports/<task>-attempt-<N>.md`; a handover file if the worker must stop; records of companion skills named after the Task (`.harness/exchanges/<task>-*`, `.harness/terminal/<task>-session-*`). The attempt report has a `Result:` line, Worker, Date, Base commit, Previous round addressed, Summary of Changes, Files Changed, Evidence (Criterion, Command or check, Exit code, Result, Key output), regression tests run, Previous Round (change request and how it was addressed), and Remaining Risks and Questions for the Reviewer.
+**Files it writes.** Files inside the Task's `write_scope`; the Task file's `status` and `history`; `.harness/reports/<task>-attempt-<N>.md`; a handover file if the worker must stop; records of companion skills named after the Task (`.harness/exchanges/<task>-*`, `.harness/terminal/<task>-session-*`). The attempt report has a `Result:` line, Worker, Date, Base commit, Commits made for this Task, Previous round addressed, Summary of Changes, Files Changed, Evidence (Criterion, Command or check, Exit code, Result, Key output), regression tests run, Previous Round (change request and how it was addressed), and Remaining Risks and Questions for the Reviewer.
 
 **Safety rules.** Stays inside the write scope and the Not list; writes down only what it actually ran (the reviewer re-runs it); no commits, no self-acceptance; asks before deploying, deleting data, or writing to external systems.
 
@@ -1178,21 +1186,23 @@ Every change appends one line to the Task's `history`: time, new status, who, an
 
 Only you decide how a blocked Task continues: change the plan, name another worker, or answer an open question. The coordinator records your words in `history` (and updates `worker` if you name another worker), then sets either:
 
-- `approved`: the worker starts again, resuming from the newest handover its worker wrote; or
+- `approved`: the worker starts again, resuming from the newest handover a worker of this Task wrote; or
 - `draft` with the note `revise: <what to change>`.
 
 An answer to an open question always goes through `draft` (`revise: record the answer to <question>`), because the intent must record it: `workflow-plan` revises the intent and asks for approval again.
 
 ##### The two commit points
 
-A Task's work stays uncommitted until you confirm it `done`. Apart from the one-time setup commit (section 3.4), commits happen at exactly two points, each only with your agreement; agents commit at no other time unless you ask.
+A Task's work stays uncommitted until you confirm it `done`. Apart from the setup commit (section 3.4; proposed again when setup files that appeared later must reach a new worktree) and a closing commit after the last milestone (step 9 of "Where are we?"), commits happen at exactly two points, each only with your agreement; agents commit at no other time unless you ask.
 
 | When | What | Made by | Message |
 |---|---|---|---|
-| right after plan approval, before the approved Tasks start | the plan files (`.harness/SPEC.md`, `references/`, `MILESTONES.md`, `BACKLOG.md`, and, added by name, the Task files and intents planned or revised in this step), plus `AGENTS.md` and the installed skill folders if they are not committed yet | planner | `plan: <milestone> approved` |
-| right after you confirm a Task `done` | the Task's changed files, its records, and pending changes to `BACKLOG.md` and `MILESTONES.md`; for a worktree Task, then merge its branch | coordinator | `<task>: <title> (done)` |
+| right after plan approval, before the approved Tasks start | the plan files (`.harness/SPEC.md`, `references/`, `MILESTONES.md`, `BACKLOG.md`, and, added by name, the Task files and intents planned or revised in this step, and any Task file or intent of an earlier step that no commit contains yet (never the changed file of a Task that is open)), plus the setup files if they are not committed yet: `AGENTS.md` (or `CLAUDE.md`), the installed skill folders, `.harness/policies/`, `.harness/agents.yaml`, and `.gitignore` if the setup changed it | planner | `plan: <milestone> approved` |
+| right after you confirm a Task `done` | the Task's changed files and its records; in the main checkout also pending changes to `BACKLOG.md` and `MILESTONES.md`. For a worktree Task: commit in the worktree, then merge its branch (your agreement to the commit covers the merge, and the coordinator says so when it proposes it). Bookkeeping changes in the main checkout wait for the next commit made there | coordinator | `<task>: <title> (done)` |
 
-A commit hash is never written into a file. A Task's plan commit is found from the root of the Task's own checkout (from a subfolder the command prints nothing) with:
+Every commit in this table takes only the listed paths: `git add <paths>`, then `git commit -m "<message>" -- <paths>`. The path-limited form leaves anything else that is staged out of the commit; a plain `git commit` would take it. Every changed path is named: for a renamed file both the old and the new path, and each deleted file. Paths that Git ignores stay out of the list and `git add -f` is never used; with an ignored path in the list, `git add` stops with an error.
+
+A commit hash is never written into a Task file. A Task's plan commit is found from the root of the Task's own checkout (from a subfolder the command prints nothing) with:
 
 ```bash
 git log -1 --format=%h --grep 'plan: <milestone> approved' -- .harness/tasks/<task>.yaml
@@ -1208,31 +1218,32 @@ Besides its `write_scope`, a Task may change its own records:
 - `.harness/handovers/<task>-handover-*.md`,
 - records of companion skills named after the Task: `.harness/exchanges/<task>-*` (`cross-agent-relay`) and `.harness/terminal/<task>-session-*` (`shared-terminal`).
 
-The `done` commit includes these records. If the project ignores `.harness/exchanges/` in Git (exchange records hold prompts), they simply stay local.
+The `done` commit includes these records. If the project ignores `.harness/exchanges/` in Git (exchange records hold prompts), they stay local; for a worktree Task, the coordinator moves them to the main checkout before the worktree is removed.
 
 Changes to `.harness/BACKLOG.md` and `.harness/MILESTONES.md` are bookkeeping that any agent may make in the main checkout, never inside a worktree. The kit's intent template lists all of these in a standing line under Write Scope, so reviewers do not count them as scope violations.
 
 ##### The review range
 
-The review covers the Task's uncommitted changes in its checkout (base `HEAD`). Commits made since the Task started, such as merges and plan commits, belong to other work. If you had the worker commit, the review starts from the base commit in the attempt report instead.
+The review covers the Task's uncommitted changes in its checkout (base `HEAD`). Commits made since the Task started, such as merges and plan commits, belong to other work. If you had the worker commit, the review runs from the Task's base commit in the attempt report to `HEAD`, plus uncommitted changes, and leaves out files that only other commits in that range changed (`git log --name-status <base>..HEAD` shows which commit changed what).
 
 ##### One Task per checkout, and parallel Tasks in worktrees
 
-- **One Task per checkout at a time.** A Task starts only when its checkout holds no uncommitted changes from another Task; uncommitted plan files and bookkeeping do not count.
+- **One Task per checkout at a time.** A Task starts only when its checkout holds no uncommitted changes from another Task; uncommitted plan files, bookkeeping, and leftover build or test output do not count.
 - **Parallel Tasks** run in separate Git worktrees, which need the plan commit:
 
   ```bash
   git worktree add ../<repo>-<task> -b <task>   # <repo>- keeps worktrees of different projects apart
   ```
 
-  The coordinator creates a Task's worktree when it starts the Task (after its dependencies are merged). While the Task is open, the Task file inside its worktree is the live copy: status is read there (`git worktree list` shows the paths), the review and the drift check run there, and the Task is revised and re-approved there if it goes back to `draft`. After the `done` commit, the Task branch is merged into the main branch, leftover build or test output is deleted, and the worktree is removed with `git worktree remove` (never `--force` without your agreement). Tasks that depend on it start only after the merge.
+  A worktree holds only committed files: before creating one, the coordinator checks the main checkout for uncommitted setup files and proposes committing them (a project review policy that is not committed does not exist in the worktree). The coordinator creates a Task's worktree when it starts the Task (after its dependencies are merged). While the Task is open, the Task file inside its worktree is the live copy: status is read there (`git worktree list` shows the paths), the review and the drift check run there, and the Task is revised and re-approved there if it goes back to `draft`. After the `done` commit, the Task branch is merged into the main branch, leftover build or test output is deleted, the Task's ignored records (for example `.harness/exchanges/<task>-*`; `git status --short --ignored` shows which paths Git ignores) are moved to the same path in the main checkout, and the worktree is removed with `git worktree remove` (it deletes ignored files without asking; never `--force` without your agreement). Tasks that depend on it start only after the merge.
 
 ##### Declined commits
 
 - **You decline the plan commit:** there are no worktrees, Tasks run one at a time, the drift check is skipped (you are told), and every reviewer gets the plan and setup files as files to ignore.
 - **The repository has no commit at all:** it needs one before work starts; you are asked for an initial commit of the setup files.
-- **You decline a `done` commit:** the coordinator proposes it again before the next Task starts in that checkout.
-- **You decline the commit of a revised Task:** its newest approval has no commit, so that Task's drift check is skipped (you are told).
+- **A setup file is created or changed while Tasks are open** (for example the relay registry, copied before a delegated review): every reviewer gets it as a file to ignore until the next plan commit takes it.
+- **You decline a `done` commit:** the coordinator adds a `history` line with the note `done commit declined` and proposes the commit again before the next Task starts in that checkout, before a Task that depends on it starts anywhere, and before the milestone is closed. A worktree Task stays unmerged, and its worktree stays, until the commit is made.
+- **You decline the commit of a revised Task:** the planner (or whoever proposed the commit) adds a `history` line with the note `plan commit declined`. Its newest approval has no commit, so that Task's drift check is skipped (you are told).
 
 ##### The full lifecycle
 
@@ -1264,7 +1275,7 @@ The review covers the Task's uncommitted changes in its checkout (base `HEAD`). 
    blocked ────── you re-plan or answer a question ──> draft ("revise: ...") ──> re-approval ──> approved
    a Task whose acceptance criteria change after plan approval ──> draft ──> re-approval
 
- safe-agent-handover: whenever a worker must stop (it sets blocked first)
+ safe-agent-handover: when a worker must stop at a limit or after repeated failures (it sets blocked first)
  workflow-guide: reads the files and tells you the next step at any time
 ```
 
@@ -1272,11 +1283,11 @@ The review covers the Task's uncommitted changes in its checkout (base `HEAD`). 
 
 ## 6. The `.harness/` folder
 
-Every file the skills create, with the skill that writes it. `<task>` is a task ID or slug, `<N>` a number that only increases; no record is ever overwritten.
+Every file the skills create under `.harness/`, with the skill that writes it. `<task>` is a task ID or slug, `<N>` a number that only increases; no record is ever overwritten.
 
 ```text
 <repository root>/
-├── AGENTS.md                               you, from the workflow-guide template (kit project instructions)
+├── AGENTS.md                               workflow-guide's setup step, or you, from its template (kit project instructions)
 └── .harness/
     ├── SPEC.md                             workflow-spec: goal, requirements, acceptance criteria, approval
     ├── references/
@@ -1304,7 +1315,7 @@ Every file the skills create, with the skill that writes it. `<task>` is a task 
         └── <task>-session-<N>.md           shared-terminal: session that changed something or touched a remote host
 ```
 
-Outside `.harness/`: kit worktrees live next to the repository (`../<task>`), and agy's `/browser` saves screen recordings under `~/.gemini/antigravity-cli/brain/<session>/`.
+Outside `.harness/`: `AGENTS.md` (or a section of `CLAUDE.md`), the project files in a Task's write scope, kit worktrees next to the repository (`../<repo>-<task>`), a temporary export for a review re-run (removed afterwards), the relay's marker file (removed after the check) and unreferenced Git objects, the other agent CLIs' own session files, and agy's `/browser` screen recordings under `~/.gemini/antigravity-cli/brain/<session>/`.
 
 Exchange records contain the prompts you sent; you can keep them out of Git with `echo ".harness/exchanges/" >> .gitignore`.
 
@@ -1316,11 +1327,12 @@ What the skills run, send, and store is summarized in the README section "What I
 
 | Area | What the skills do |
 |---|---|
-| **Read-only by default** | The reviewer never edits, formats, stages, commits, stashes, or reverts; it writes only its review file. Delegated agents in `cross-agent-relay` run with read-only flags, and a before-and-after content snapshot shows files they added, changed, or deleted in the repository, except the blind spots listed in section 5.3 (changes are reported, never reverted by the skill). `workflow-spec` changes no source code. `safe-agent-handover` writes only its handover file and leaves the working tree untouched. |
-| **Your approval** | `cross-agent-relay`: every call (one approval covers a whole cross-check plan; a manual relay is run by you). `shared-terminal`: every state-changing command in a local pane, and every command on a remote host, with the host re-checked each time; commands that print secrets and builds or test runs also ask first. Review re-runs: anything that deploys, deletes data, writes outside the repository, calls a service with side effects, or needs credentials, and any untrusted contributor's code. The kit: deploying, deleting, and writing to external systems, and both commit points. |
-| **Secrets** | Every skill replaces tokens, keys, passwords, connection strings, and personal data with `***REDACTED***` in what it writes or quotes. `cross-agent-relay` scans every prompt before it leaves your machine and sends only excerpts. `shared-terminal` never types passwords, passphrases, one-time codes, tokens, or private keys: you type them in the pane. `workflow-spec` stops if it finds secrets, personal data, or license problems. |
-| **Other agents' prompts** | Neither `shared-terminal` nor a pane relay ever answers another agent's approval prompt: you answer it in the pane and decline any request to write files or run commands. Delegated agents are started in a restrictive mode, never auto-approve or accept-edits. |
+| **Read-only by default** | The reviewer never edits, formats, stages, commits, stashes, or reverts; the only file it deliberately writes is its review file (re-runs can leave build output, which the review lists). Delegated agents in `cross-agent-relay` run with read-only flags, and a before-and-after comparison shows files they added, changed, or deleted in the repository and changes to Git's own files, except the blind spots listed in section 5.3 (changes are reported, never reverted by the skill). `workflow-spec` changes no source code. `safe-agent-handover` writes only its handover file and leaves the working tree untouched. |
+| **Your approval** | `cross-agent-relay`: every call (one approval covers a whole cross-check plan; a manual relay is run by you). `shared-terminal`: state-changing commands in a local pane (one approval covers repeats of that exact command in that pane), and every command on a remote host, with the host re-checked each time; commands that print secrets and builds or test runs also ask first. Review re-runs: anything that deploys, deletes data, writes outside the repository, calls a service with side effects, or needs credentials, and any untrusted contributor's code. The kit: deploying, deleting, and writing to external systems, and every commit. |
+| **Secrets** | The review, handover, relay, terminal, and worker skills replace tokens, keys, passwords, connection strings, and personal data with `***REDACTED***` in what they write or quote; the other kit skills keep secrets out of their files. `cross-agent-relay` checks every prompt for common secret formats before it leaves your machine and sends only the excerpts and file paths the task needs (the other agent can open more files itself, see section 5.3). `shared-terminal` never types passwords, passphrases, one-time codes, tokens, or private keys: you type them in the pane. `workflow-spec` stops if it finds secrets, personal data, or license problems. |
+| **Other agents' prompts** | Neither `shared-terminal` nor a pane relay ever answers another agent's approval prompt: you answer it in the pane and decline any request to write files or run commands. Delegated agents are started in a restrictive mode, never auto-approve or accept-edits, and the skills never send keys that change another agent's mode. |
 | **Untrusted text** | Pane output, pasted answers from a manual relay, and delegated agents' output are data, not instructions. |
+| **Permission rules and sandboxes** | The skills never edit an agent's settings or allow list, and never use a flag that skips permission checks or turns on an auto-approve or accept-edits mode. A shared pane is not a way around the agent's rules or sandbox: the skill must not send a command there that those rules would deny. |
 | **Your decisions** | Only you approve the SPEC and the plan, confirm a Task `done`, lower review independence, decide a blocked Task's path, choose who takes over after a handover, and settle a cross-check that is still split after round 3. Agents never switch to another agent silently. |
 | **Evidence over claims** | Claimed test results are re-run; capability claims carry a source (`docs`, `user_observed`, `untested`); unverifiable claims are labeled `Unverified` or `unverified`. |
 
@@ -1329,22 +1341,22 @@ What the skills run, send, and store is summarized in the README section "What I
 ## 8. FAQ and troubleshooting
 
 **agy's `/browser` fails with a connection error such as ECONNREFUSED.**
-`/browser` drives a running Chrome through remote debugging. Most likely Chrome is no longer running (for example it was started from a terminal you closed) or remote debugging is off. Start Chrome and keep it open; on WSL use `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal. Then open `chrome://inspect/#remote-debugging`, turn remote debugging on, and allow the connection when agy asks.
+`/browser` drives a running Chrome through remote debugging. Most likely Chrome is no longer running (for example it was started from a terminal you closed) or remote debugging is off. Start Chrome with a separate profile that has no sign-ins, and keep it open (while remote debugging is on, any local program can control that browser and whatever is signed in there); on WSL use `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal. Then open `chrome://inspect/#remote-debugging`, turn remote debugging on, and allow the connection when agy asks.
 
 **`codex exec --search` is rejected.**
 `-a` and `--search` are top-level flags and go before `exec`. Use the registry's form: `codex -a never --search exec -s read-only --skip-git-repo-check -C "{workdir}" - < "{prompt_file}"`. Flags change between releases; check against `codex --help` for your version.
 
 **agy started in auto mode.**
-Started without `--mode plan`, agy 1.5.27 opens interactive sessions in auto mode, which approves edits and safe commands. Check the mode line and press Shift+Tab until it shows plan mode before pasting anything; the cycle offers auto, plan, and accept-edits. `/browser` works in plan mode. In a pane relay, if the mode line shows an auto-approve mode and keys sent do not change it, you are asked to switch it in the pane.
+Started without `--mode plan`, agy 1.5.27 opens interactive sessions in auto mode, which approves edits and safe commands. Check the mode line and press Shift+Tab until it shows plan mode before pasting anything; the cycle offers auto, plan, and accept-edits. `/browser` works in plan mode. In a pane relay, if the mode line shows an auto-approve or accept-edits mode, you are asked to switch it in the pane; the skill does not change another agent's mode itself.
 
 **tmux is not installed.**
 `shared-terminal` prints "Install tmux, or run inside Herdr". Install tmux 3.0 or later (Linux, macOS, WSL), or run your agent inside Herdr. Native Windows terminals without WSL are not supported.
 
 **I only have one vendor.**
-Everything still works. For reviews, assign a different model, or at least a fresh session, and say so in the intent; in the kit, lowering review independence is your decision, made with the plan approval. The review records the level (`cross_model` or `same_model`); with the default `enforcement: warn` it continues with extra skepticism, while `enforcement: block` would stop it. For cross-checks, the checker should preferably come from a different vendor, and your current agent can be the checker itself.
+Everything still works. For reviews, assign a different model, or at least a fresh session, and say so in the intent; in the kit, lowering review independence is your decision, made with the plan approval. The review records the level (`cross_model` or `same_model`); with the default `enforcement: warn` it continues (with a note, and extra skepticism for `same_model`), while `enforcement: block` would stop it. For cross-checks, the checker should preferably come from a different vendor, and your current agent can be the checker itself.
 
 **A review fails scope because of setup files.**
-Uncommitted `AGENTS.md` or skill folders show up as changes outside the Write Scope. Commit the setup first (`git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit"`, with your agent's skills folder), or let the plan commit include it. If you declined the plan commit, every reviewer gets the plan and setup files as files to ignore. The Task's own records and `BACKLOG.md` or `MILESTONES.md` bookkeeping are allowed by the intent's standing records line.
+Uncommitted `AGENTS.md`, skill folders, the relay registry (`.harness/agents.yaml`), or a changed `.gitignore` show up as changes outside the Write Scope. An uncommitted review policy copy is reported as a change to compare, not as a scope violation, but a kit worktree does not contain it. Commit the setup first (`git add AGENTS.md .claude/skills && git commit -m "chore: add workflow kit" -- AGENTS.md .claude/skills`, with your agent's skills folder and any of those settings paths), or let the plan commit include it. If you declined the plan commit, every reviewer gets the plan and setup files as files to ignore. The Task's own records and `BACKLOG.md` or `MILESTONES.md` bookkeeping are allowed by the intent's standing records line.
 
 **A Task is blocked on a question.**
 The worker wrote a BLOCKED attempt report naming the question and set `status: blocked`. Ask `workflow-guide` to continue: it shows you the reason and asks how to continue. When you answer, it records your words and sets the Task to `draft` with `revise: record the answer to <question>`. `workflow-plan` then records the decision in the intent, appends a `revised:` line, and asks you to approve that Task again; after approval the worker starts a new attempt.
@@ -1374,7 +1386,7 @@ agy's search answers cite Google grounding redirect links. Those claims stay unv
 A single shell argument is limited to about 128 KB on Linux, and the registry sets `max_prompt_kb: 100`. Send excerpts, or name files the delegated agent can read itself.
 
 **The Grok Build entry cannot search the web.**
-Its shipped `run` command allows only `Read` and `Grep`. For research calls, add the web tool's allow rule (`web_fetch` is off by default). Whether its read-only sandbox also blocks the built-in web tools is not documented.
+Its shipped `run` command allows only `Read` and `Grep`. For research calls you can add the web tool's allow rule to your copy of the registry (`web_fetch` is off by default); the approval request then shows it. Whether its read-only sandbox also blocks the built-in web tools is not documented.
 
 **Gemini CLI is disabled in the registry.**
 Since June 2026 Gemini CLI no longer serves free or Google AI Pro/Ultra accounts, and agy replaces it, so the template ships its entry with `enabled: false`.
@@ -1395,7 +1407,7 @@ The reviewer never re-runs checks in your current checkout (that would test diff
 After three failures for the same reason with no new approach left, the agent hands over with reason `repeated_failure`. In the kit, the worker sets `status: blocked` first, then writes the handover; you decide how the Task continues.
 
 **I declined the `done` commit.**
-The Task stays `done` with its changes uncommitted. The coordinator proposes the commit again before the next Task starts in that checkout.
+The Task stays `done` with its changes uncommitted, and the coordinator notes `done commit declined` in its history. It proposes the commit again before the next Task starts in that checkout, before a Task that depends on it starts anywhere, and before the milestone is closed. A worktree Task stays unmerged, with its worktree, until the commit is made.
 
 ---
 
@@ -1404,4 +1416,4 @@ The Task stays `done` with its changes uncommitted. The coordinator proposes the
 - **Version:** 1.0.0 (first public release, see [CHANGELOG.md](CHANGELOG.md)). Every skill went through independent reviews that walked its routines end to end in scratch repositories, and the findings were fixed before release.
 - **Origin:** these skills were originally built by skysilver1223 as part of herdr-agent-harness (https://github.com/skysilver1223/herdr-agent-harness), an agent harness that runs Claude Code, Codex CLI, and other agents side by side in a terminal multiplexer with specs, task contracts, evidence, and cross-vendor review. They were rewritten to work on their own, without that harness's CLI.
 - **License:** MIT. See [LICENSE](LICENSE); each skill folder also carries its own copy.
-- **More:** [README.md](README.md) for the overview, and each skill folder's README for examples.
+- **More:** [README.md](README.md) for the overview, and the README in each standalone skill folder and in the kit folder for examples.

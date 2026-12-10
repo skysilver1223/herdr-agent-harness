@@ -42,7 +42,7 @@ Turn the approved SPEC into the next milestone of Task contracts that a worker c
    - Tasks that may run in parallel have no overlapping `write_scope`.
    - Every intent has a Not section and no open question left unanswered, and its Write Scope (apart from the standing records line) and Acceptance Criteria match the Task file.
 8. **Ask for plan approval** with one table: Task, purpose, worker / reviewer, tier, acceptance criteria summary, dependencies.
-9. **When the user approves explicitly** (whichever agent asked, including `workflow-guide`), set each approved Task to `status: approved`, fill `plan_approval` (who, when, the user's words), add a `history` line whose note quotes the user's words (a re-approval overwrites `plan_approval`), and move the planned backlog items to "Planned" (step 6). Then propose the plan commit (the plan files listed in `workflow-guide`, message `plan: <milestone> approved`) and make it only if the user agrees, before the approved Tasks start. Without explicit approval, change nothing.
+9. **When the user approves explicitly** (whichever agent asked, including `workflow-guide`), set each approved Task to `status: approved`, fill `plan_approval` (who, when, the user's words), add a `history` line whose note quotes the user's words (a re-approval overwrites `plan_approval`), and move the planned backlog items to "Planned" (step 6). Then propose the plan commit (the plan files listed in `workflow-guide`, message `plan: <milestone> approved`) and make it only if the user agrees (path-limited, as `workflow-guide` describes), before the approved Tasks start. If the user declines the commit of a revised Task, add a `history` line with the note `plan commit declined` (see `workflow-guide`, Declined commits). Without explicit approval, change nothing.
 
 ## Revising a Task
 
@@ -54,7 +54,7 @@ When a Task's newest `history` note starts with `revise:` (sent back from `block
 - Changing a Task's acceptance criteria after approval sends it back to `draft`: show the change and ask for approval again.
 - A new request from the user goes to the backlog first, not straight into a Task.
 
-End with: `Result: SUCCESS, Plan awaiting approval (<N> Tasks)` or `Result: BLOCKED, Reason: <why>`.
+End with: `Result: SUCCESS, Plan awaiting approval (<N> Tasks)` (or `Plan approved (<N> Tasks)` once step 9 is recorded) or `Result: BLOCKED, Reason: <why>`.
 
 ## Files in This Skill
 

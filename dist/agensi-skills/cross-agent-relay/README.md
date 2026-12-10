@@ -7,9 +7,9 @@
 Every agent has blind spots. One cannot open a certain site or video, another only searches a cached index, a third shares the same habits as the model that wrote the code you want reviewed. If you only ever use one agent, you inherit all of its gaps. This skill lets your current agent:
 
 - **Route by capability.** A registry (`.harness/agents.yaml`) lists what each installed agent is good at, with the source of each claim (`docs`, `user_observed`, `untested`). The skill proposes the best fit; an agent you name always wins.
-- **Delegate read-only.** Other agents research, read, and review through their non-interactive modes with read-only flags. Only your current agent edits files, and a content snapshot of the repository before and after every call shows files the other agent added, changed, or deleted (see Safety Notes for what it cannot see).
+- **Delegate read-only.** Other agents research, read, and review through their non-interactive modes with read-only flags. Only your current agent edits files, and a comparison of the repository before and after every call shows files the other agent added, changed, or deleted, and changes inside the Git folder such as hooks or commits (see Safety Notes for what it cannot see).
 - **Cross-check what matters.** For research conclusions, design decisions, and review verdicts, a second agent (preferably another vendor) checks the answer claim by claim. They exchange rebuttals for up to 3 rounds; if they still disagree, you decide.
-- **Stay in control.** You approve every call (one approval covers a whole cross-check plan), every prompt is scanned for secrets, and every exchange is recorded.
+- **Stay in control.** You approve every call (one approval covers a whole cross-check plan), every prompt is checked for common secret formats, and every exchange is recorded.
 - **Manual relay for interactive-only abilities.** Some abilities exist only in another agent's interactive session (agy reading a page or video with its browser, for example). The skill prepares the prompt, you run it there and paste the answer back, and it is recorded and cross-checked like any other call. With `shared-terminal` installed, the agent can instead run that session in a visible pane (a pane relay) while you watch and answer its approval prompts.
 - **Not just code.** Web research, reading pages and talks, design reviews, and code reviews all work the same way.
 
@@ -19,7 +19,8 @@ Registry entries ship for Claude Code, Codex CLI, agy (Google Antigravity CLI), 
 
 - A coding agent that can run shell commands in a Git repository (Claude Code, Codex CLI, GitHub Copilot, Cursor/Grok Build, or similar).
 - At least one other agent CLI installed and signed in. Calls use that agent's own subscription or API quota.
-- Prompts go to the other agent's vendor. Check that this is allowed for your code and data.
+- Prompts go to the other agent's vendor, and so does the content of any file that agent opens while it answers (it can read the repository) and, for Codex CLI, the output of read-only commands it runs. Check that this is allowed for your code and data.
+- The `timeout` command from GNU coreutils. On macOS, install coreutils and use `gtimeout`, or leave it out and watch the call.
 - Not designed for chat-only apps.
 
 ## What's Inside
@@ -46,6 +47,8 @@ Copy the `cross-agent-relay` folder into your agent's skills directory.
 | GitHub Copilot | `.github/skills/cross-agent-relay/` (also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/cross-agent-relay/` or `~/.agents/skills/cross-agent-relay/` |
 | Codex CLI and other agents | `.agents/skills/cross-agent-relay/` | `~/.agents/skills/cross-agent-relay/` |
 
+Run these from your project root. They assume the `cross-agent-relay` folder is in the current directory, which is what the skill's ZIP unpacks to. From a clone or the full pack, put its path in front, for example `cp -r ~/agent-workflow-skills/cross-agent-relay .claude/skills/`.
+
 ```bash
 # Claude Code, project-level
 mkdir -p .claude/skills
@@ -63,9 +66,9 @@ echo ".harness/exchanges/" >> .gitignore
 
 agy reads pages and videos only in an interactive session with `/browser`, which drives a running Chrome through remote debugging. Check the mode line and switch to plan mode (Shift+Tab) before sending anything: started without `--mode plan`, agy 1.5.27 opens in auto mode, which approves edits, and `/browser` works in plan mode.
 
-1. Start Chrome and keep it open. On WSL, install Linux Chrome and start it with `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal.
+1. Start Chrome with a separate profile that has no sign-ins, and keep it open. While remote debugging is on, any local program can control that browser and whatever is signed in there. On WSL, install Linux Chrome and start it with `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal.
 2. Open `chrome://inspect/#remote-debugging`, turn remote debugging on, and allow the connection when agy asks.
-3. Turn it off, or close Chrome, when you are done (see Safety Notes).
+3. Turn it off, or close Chrome, when the task is done.
 
 ## Trigger Prompts
 
@@ -146,7 +149,10 @@ Result: SUCCESS, Cross-check consensus (record: .harness/exchanges/fastcache-tal
 ## Safety Notes
 
 - The registry's `run` commands carry read-only flags for each CLI. Flags change between releases: check them against your installed version.
-- The before-and-after snapshot catches added, changed, and deleted files in the repository, including ignored ones by modification time. It does not see actions outside the repository, deleting an ignored file, or writes under `.harness/exchanges`; the run commands deny those tools for that reason.
+- The before-and-after comparison catches added, changed, and deleted files in the repository, including ignored ones by modification time, and changes to Git's own files (hooks, config, staging, commits, branches). It does not see actions outside the repository (web requests, scheduled jobs, messages), deleting an ignored file, or writes under `.harness/exchanges`. The run commands keep the web tools on, because research needs them, and agy has no switch for its scheduling and messaging tools (see `limits` in the registry). A file the user or an editor changes during the call, or Git files that other activity touches (`index` after a `git status`, `FETCH_HEAD` after a fetch), also show up; the skill reports them and asks what else ran.
+- The other agent can open any file in the repository, not only the ones named in the prompt, and what it opens goes to its vendor, as does the output of read-only commands that Codex CLI runs itself. Only the prompt is checked for secrets. Keep secrets out of the repository, or do not delegate from a repository that holds them.
+- The comparison leaves a few unreferenced objects in `.git/objects` (a copy of each changed or untracked file that is not ignored). Git removes them in its normal clean-up.
+- The other CLIs keep their own session files in their own folders, as in any run of those tools.
 - agy 1.5.27 starts interactive sessions in auto mode, which approves edits. For a manual or pane relay, switch it to plan mode first (`/browser` works there).
 - agy's non-interactive mode may approve edits by default, so its entry adds plan mode and deny rules. In tests with agy 1.5.14 the deny rules blocked file writes and shell commands while reads still worked. The docs do not promise this, and agy also has edit, scheduling, and messaging tools that were not tested, so the Git check after every call stays.
 - In non-interactive mode agy 1.5.14 could search Google but could not read a given URL or video; that is why those abilities are listed under `manual`.

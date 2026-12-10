@@ -75,7 +75,7 @@ Compare the author with yourself and record one review level:
 
 Compare the changed files with the Write Scope. List them with `git diff --name-status -M <base>` (or `<base>..<head>`), which shows both the old and new path of a renamed file, plus the `??` lines from `git status --short -uall` when the current checkout is under review. A rename counts as a change to both paths.
 
-Leave out records the review process added: new earlier-round review files in the review folder, new handover files, and build output or caches created by re-runs (yours or an earlier review's) or by test runs. List them in the review as excluded. An earlier review or handover file that was modified or deleted is a finding, not an exclusion. If the intent document changed, compare it with its committed version and report what changed instead of treating it as out of scope.
+Leave out records the review process added: new earlier-round review files in the review folder, new handover files, and build output or caches created by re-runs (yours or an earlier review's) or by test runs. List them in the review as excluded. An earlier review or handover file that was modified or deleted is a finding, not an exclusion. If the intent document changed, compare it with its committed version and report what changed instead of treating it as out of scope. The project's policy copy is a review input like the intent: if it is new or changed, compare it with its committed version (or with the skill default) and report what differs instead of treating it as out of scope.
 
 - A changed file outside the Write Scope makes `intent_alignment` FAIL, unless the intent explicitly allows it.
 - A change that violates any item listed under **Not** (a file, a behavior, or a rule) is an immediate rejection, even inside the Write Scope.
@@ -86,12 +86,12 @@ Leave out records the review process added: new earlier-round review files in th
 Fill one row per criterion: author's claim, re-run result, whether the diff supports it, your judgment. List every criterion, including ones you could not check.
 
 - Re-run command criteria from the root of a checkout of the head under review. Verification commands (tests, linters, type checks, builds) may run without asking, except for untrusted code (see Ground Rules). These rules mirror the policy's `rerun` settings; follow the project's policy copy if it changes them.
-- If the head is not checked out, never re-run in the current checkout: that tests different code. Ask the user, then export the head to a temporary folder outside the repository and run there (`tmp=$(mktemp -d); git archive <head> | tar -x -C "$tmp"`). If they decline, write `not re-run (branch not checked out)`.
+- If the head is not checked out, never re-run in the current checkout: that tests different code. Ask the user, then export the head to a temporary folder outside the repository and run there (`tmp=$(mktemp -d); git archive <head> | tar -x -C "$tmp"`), and remove that folder when the re-run is finished. If they decline, write `not re-run (branch not checked out)`.
 - Ask the user before any command that deploys, deletes data, writes outside the repository, calls an external service with side effects, or needs credentials. If they decline, write `not re-run (<reason>)`.
 - Prefer settings that keep re-runs from writing files, for example `PYTHONDONTWRITEBYTECODE=1` for Python. If a re-run still creates or changes files (coverage output, caches, snapshots), list them in the review. Do not delete them unless the user asks.
 - For manual criteria, check them the way the criterion describes and write down what you observed.
 - If the author made no claim, write `no claim`. A row may carry more than one judgment, for example `Mismatch; Not met`.
-- If you neither re-ran a criterion nor confirmed it another way, its judgment is `Unverified`; the author's claim alone does not confirm it. It is not an immediate rejection, but an `Unverified` command criterion makes `verification_quality` FAIL unless the user explicitly accepts it unverified (quote their words in the review). List every `Unverified` criterion under Remaining Risks and name it in the summary.
+- If you neither re-ran a criterion nor confirmed it another way, its judgment is `Unverified`; the author's claim alone does not confirm it. It is not an immediate rejection, but an `Unverified` command criterion makes `verification_quality` FAIL unless the user explicitly accepts it unverified (quote their words in the review). List every `Unverified` criterion under Remaining Risks and name it in the review's Summary.
 - A claim that differs from the diff or from the re-run result is an immediate rejection (`evidence_mismatch`).
 
 ### 4. Score the review axes

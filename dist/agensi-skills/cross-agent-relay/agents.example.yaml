@@ -19,15 +19,18 @@
 #   {prompt_file}  path of the prompt file the skill writes under .harness/exchanges/
 #   {workdir}      repository root
 # The skill fills them in as they stand; the double quotes around them keep paths with spaces intact.
-# Every run command must keep the agent read-only. Never add flags that skip or bypass permissions.
+# Every run command must keep the agent read-only. Never add a flag that skips permission checks,
+# turns on an auto-approve or accept-edits mode, or widens what the command allows.
 #
 # interactive (optional) is the command that starts the agent's interactive session for a pane relay:
 # it keeps the tools a manual capability needs and denies file writes and shell commands.
+# interactive_source says where that command comes from: docs, user_observed, or untested.
 
 version: 1
 
 defaults:
-  timeout_seconds: 600
+  # Keep this below your agent's longest tool call (10 minutes in Claude Code).
+  timeout_seconds: 540
   # A single shell argument is limited to about 128 KB on Linux. Keep prompts short:
   # send excerpts, or name files the delegated agent can read itself.
   max_prompt_kb: 100
@@ -55,13 +58,15 @@ agents:
       - {tag: code_review, note: "built-in code review features", source: docs}
     limits:
       - "YouTube, robots.txt, and paywall behavior are not documented"
-      - "Without --bare, project hooks and .mcp.json servers still run"
+      - "Without --bare, hooks from your settings and plugins still run (MCP servers are off, see read_only)"
     usage_check: "/usage in an interactive session"
 
   codex:
     vendor: OpenAI
     binary: codex
     enabled: true
+    # -a never: codex asks for nothing and refuses what the read-only sandbox does not allow.
+    # --skip-git-repo-check only lets codex start when {workdir} is not a Git repository; it skips no permission check.
     run: >-
       codex -a never --search
       exec -s read-only
@@ -98,7 +103,7 @@ agents:
     # Prompt line for a pane relay: /browser Read <prompt file> and follow it.
     read_only: {how: "plan mode plus deny rules; with agy 1.5.14 (2026-12-09) the deny rules blocked a file write and a shell command while reads worked. The docs do not promise this, so keep the post-run Git check", source: user_observed}
     strengths:
-      - {tag: google_search, note: "search_web is grounded in Google Search; works with the run command below (agy 1.5.14)", source: user_observed}
+      - {tag: google_search, note: "search_web is grounded in Google Search; works with the run command above (agy 1.5.14)", source: user_observed}
       - {tag: long_context, note: "up to 512K tokens with Gemini 4 Neon", source: docs}
     manual:
       - {tag: url_read, note: "interactive sessions only. With agy 1.5.27 /browser works in plan mode (a 1.5.14 attempt that used /plan without /browser found no browser tool). /browser runs a browser subagent that drives Chrome through DevTools: it needs a running Chrome with remote debugging enabled (chrome://inspect/#remote-debugging); observed working with agy 1.5.14 and Chrome 159 (2026-12-09)", source: user_observed}
@@ -144,7 +149,7 @@ agents:
     read_only: {how: "tool allow-list plus write denial; unapproved requests are denied when unattended", source: docs}
     strengths:
       - {tag: multi_vendor_models, note: "runs models from Anthropic, OpenAI, Google, and Microsoft", source: docs}
-      - {tag: github_integration, note: "built-in GitHub MCP server: issues, pull requests, Actions", source: docs}
+      - {tag: github_integration, note: "built-in GitHub MCP server: issues, pull requests, Actions; not available with the run command above, which leaves those tools out", source: docs}
       - {tag: url_read, note: "web_fetch returns a page as markdown", source: docs}
     limits:
       - "Uses monthly AI credits"
@@ -164,7 +169,7 @@ agents:
     read_only: {how: "dontAsk plus read allow rules plus read-only sandbox", source: docs}
     strengths:
       - {tag: multi_vendor_models, note: "Anthropic, OpenAI, Google, and Grok models", source: docs}
-      - {tag: live_web_search, note: "web_search tool; web_fetch is off by default. The run command below allows only Read and Grep: add the web tool's allow rule for research calls", source: docs}
+      - {tag: live_web_search, note: "web_search tool; web_fetch is off by default. The run command above allows only Read and Grep. For research calls you can add the web tool's allow rule to your copy of the registry; the approval request then shows it", source: docs}
     limits:
       - "Whether the read-only sandbox also blocks the built-in web tools is not documented"
     usage_check: "/usage in an interactive session"

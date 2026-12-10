@@ -47,7 +47,7 @@ Always allowed in addition, as this Task's own records: `.harness/tasks/{{TASK_I
 | AC-001 | command | `{{COMMAND}}` | exit 0 |
 | AC-002 | manual | {{HOW_TO_CHECK}} | {{EXPECTED_OBSERVATION}} |
 
-<!-- command: the reviewer re-runs it. manual: the reviewer checks it as described.
+<!-- command: the reviewer re-runs it. manual (`manual-review` in the Task file): the reviewer checks it as described.
      Must match `acceptance_criteria` in the Task file. -->
 
 ## Constraints

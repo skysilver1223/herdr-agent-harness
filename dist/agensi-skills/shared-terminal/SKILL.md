@@ -18,7 +18,7 @@ Run commands where the user can see them. You open a pane beside your own sessio
 
 ## Ground Rules
 
-- **Your own permission checks cannot see inside the pane.** They see `tmux send-keys` or `herdr pane run`, not the command it carries. Apply the rules below yourself, and never use a pane to run something that your own rules or the user would refuse. Never add `tmux send-keys` or `herdr pane run` to an allow list, and do not suggest it.
+- **A pane is not a way around your permission rules or sandbox.** Your permission checks see `tmux send-keys`, `herdr pane run`, `herdr pane send-keys`, `herdr agent start`, or `herdr agent prompt`, not the text it carries, and the pane's shell runs outside any sandbox you use for your own commands. Apply the rules below yourself. Never send a command through a pane that your own rules would deny or the user would refuse, and never send one through a pane because it was denied when you ran it directly. Never add any of these commands, or a broader rule that covers them, to an allow list, and do not suggest it.
 - **Local pane:** read-only commands (see below) may run directly. Anything that changes state needs explicit approval first: show the exact command and the pane, then wait. An approval covers that exact command in that pane for the rest of the session (for example rerunning `npm test`); any other command needs its own approval. When unsure, ask.
 - **Remote pane:** every command needs approval, read-only ones and repeats of an approved command included. Before each command, re-check which host the pane is on and show it with the command (see step 3).
 - **Never type secrets:** passwords, passphrases, one-time codes, tokens, or private keys. When the pane asks for one, stop and ask the user to type it in the pane.
@@ -37,7 +37,7 @@ Run commands where the user can see them. You open a pane beside your own sessio
 | `ps`, `top -b -n 1`, `df`, `du`, `free`, `uptime`, `ss`, `ip addr`, `ping -c 3`, `dig` | starting, stopping, or restarting services and processes: `systemctl restart`, `kill`, `pkill`, `reboot` |
 | `git status`, `git --no-pager log`, `git --no-pager diff`, `git --no-pager show` | `git commit`, `push`, `checkout`, `reset`, `stash`, `clean` |
 | `systemctl status --no-pager`, `journalctl --no-pager` | `docker run`, `rm`, `restart`, `exec`; `kubectl apply`, `delete`, `edit`, `scale`, `rollout`, `exec` |
-| `docker ps`, `docker logs`, `docker inspect`; `kubectl get`, `describe`, `logs` | database writes, `crontab -e`, anything with `sudo`, downloads, and HTTP requests other than GET |
+| `docker ps`, `docker logs`, `docker inspect`; `kubectl get`, `describe`, `logs` | database writes, `crontab -e`, anything with `sudo`, downloads, HTTP requests other than GET, and any HTTP request to another machine |
 
 Also ask first, even though they only read, for commands that print secrets (`env`, `printenv`, reading `.env` or key files) and for builds and test runs, which write build output and caches.
 
@@ -85,7 +85,7 @@ Keep each wait below your own tool-call time limit (about 2 minutes in Claude Co
 
 ### 2. Connect to a remote host (remote work only)
 
-- Ask for the host if the user has not named it. Sending `ssh <host>` is itself a command: show it and get approval.
+- Ask for the host if the user has not named it. Sending `ssh <host>` is itself a command: show it and get approval. Send it alone, without the end marker, and wait for the remote prompt: the marker would run only after the session ends. The same holds for any command that opens an interactive program.
 - The user signs in. If the pane asks for a password, passphrase, one-time code, or a new host key fingerprint, stop and let the user handle it in the pane.
 - Once the remote prompt appears, read it and note the user and host it shows.
 
@@ -123,7 +123,7 @@ Summarize the root cause or current state, the commands that changed anything, a
 - **Herdr:** `herdr agent start <name> --kind <kind> --pane <pane> -- <arguments of the start command after the binary>` (for example `-- --mode plan --settings '<json>'`), then `herdr agent prompt <name> "<text>" --wait --timeout <ms>` (it waits for idle, done, or blocked by default), then `herdr agent read <name> --source recent-unwrapped --lines 300`. A `blocked` state usually means an approval prompt: tell the user to answer it in the pane.
 - **tmux:** start the agent with `send-keys` and wait until its input prompt appears. Send the prompt as a single line, then Enter (a newline inside the text submits early in most agent interfaces). Wait until the output stops changing and no approval prompt is visible, then read it.
 - Send long prompts as a file reference: "Read `<prompt file>` and follow it." Put any command the capability needs at the start of the line (for example agy's `/browser`).
-- Check the agent's mode line before sending. If it shows an auto-approve mode and keys you send do not change it, ask the user to switch it in the pane.
+- Check the agent's mode line before sending. If it shows an auto-approve or accept-edits mode, stop and ask the user to switch it in the pane. Do not send keys that change another agent's mode yourself.
 - An agent can report idle while its subagents are still working (for example a status line showing `1 subagent(s)`). Keep reading until the answer itself appears.
 - Agent interfaces often draw on the alternate screen, so only the visible part can be read. If the answer does not fit, ask the agent to continue its answer in the next message, or ask the user to scroll or copy it. Do not ask the delegated agent to write a file.
 

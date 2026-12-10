@@ -17,6 +17,7 @@ Verdict: {{VERDICT}}
 - Review level: {{REVIEW_LEVEL}}
   <!-- cross_provider | cross_model | same_model | human | unknown -->
 - Policy: {{POLICY_PATH}} (project copy or skill default)
+- Unverified criteria: {{IDS_OR_NONE}}
 
 ## Scope Check
 

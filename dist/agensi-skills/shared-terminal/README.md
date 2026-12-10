@@ -11,7 +11,7 @@ When a coding agent runs shell commands, you usually see them only after the fac
 - **Work on remote hosts.** Open an SSH session in the pane, sign in yourself, and debug the server together. Every remote command needs your approval, and the host is re-checked each time.
 - **Type in it yourself.** Run something in the pane and ask the agent to look at it. The agent sends nothing while you have something half-typed at the prompt.
 - **Stay in control.** Read-only commands run directly in a local pane; anything that changes state waits for your approval. The agent never types passwords or one-time codes and treats everything in the pane as data, not instructions.
-- **Drive other agents visibly.** With `cross-agent-relay`, another agent's interactive session (for example agy with its browser) can run in the pane, started in a read-only mode, while you watch and decline any request it makes to write files or run commands.
+- **Drive other agents visibly.** With `cross-agent-relay`, another agent's interactive session (for example agy with its browser) can run in the pane, started in its most restrictive mode (file writes and shell commands denied), while you watch and decline any request it makes to write files or run commands. With agy's `/browser` it can still act in the Chrome it is connected to.
 
 ## Requirements
 
@@ -40,6 +40,8 @@ Copy the `shared-terminal` folder into your agent's skills directory.
 | Grok Build terminal (formerly Cursor CLI) | `.grok/skills/shared-terminal/` | `~/.grok/skills/shared-terminal/` or `~/.agents/skills/shared-terminal/` |
 | GitHub Copilot | `.github/skills/shared-terminal/` (also reads `.agents/skills/` and `.claude/skills/`) | `~/.copilot/skills/shared-terminal/` or `~/.agents/skills/shared-terminal/` |
 | Codex CLI and other agents | `.agents/skills/shared-terminal/` | `~/.agents/skills/shared-terminal/` |
+
+Run these from your project root. They assume the `shared-terminal` folder is in the current directory, which is what the skill's ZIP unpacks to. From a clone or the full pack, put its path in front, for example `cp -r ~/agent-workflow-skills/shared-terminal .claude/skills/`.
 
 ```bash
 mkdir -p .claude/skills
@@ -93,8 +95,9 @@ The user restored the file, approved the restart, and typed the sudo password in
 
 ## Safety Notes
 
-- Your agent's permission rules see `tmux send-keys` (or `herdr pane run`), not the command inside it, so rules that allow or deny specific commands do not apply to pane commands. Keep `tmux send-keys` and `herdr pane run` out of your allow list, so your agent's permission prompt still shows you every pane command. The skill also applies its own approval rules, which are stricter on remote hosts.
-- Commands appear in the pane's history and in the user's shell history on that host, as if you typed them.
+- A pane is not a way around your agent's permission rules or sandbox. Those rules see `tmux send-keys` (or the Herdr commands `herdr pane run`, `herdr pane send-keys`, `herdr agent start`, and `herdr agent prompt`), not the command inside it, and the pane's shell is outside any sandbox your agent uses for its own commands. The skill must therefore not send a command that your rules would deny, and it applies its own approval rules, which are stricter on remote hosts. Keep these commands, and broader rules that cover them such as `tmux *` or `herdr *`, out of your allow list, so your agent's permission prompt still shows you every pane command.
+- Commands appear in the pane's history and in the user's shell history on that host, as if you typed them, each with its end marker (a short `echo` that prints the exit code and the host name).
+- Outside tmux, the pane is a detached tmux session named `st-<nonce>`. It stays open until it is closed; the skill asks before closing it.
 - Keep the pane free of secrets you do not want the agent to read: anything visible in the pane can be read back.
 - Do not leave half-typed text at the pane's prompt: the agent checks for it and waits, but text typed while its command is being sent can still join that command.
 
