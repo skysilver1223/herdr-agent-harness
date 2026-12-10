@@ -841,8 +841,8 @@ else echo "Install tmux, or run inside Herdr"; fi
 
 | Action | tmux | Herdr |
 |---|---|---|
-| Open a pane beside you | `tmux split-window -d -h -c "$PWD" -P -F '#{pane_id}'` | `herdr pane split --current --direction right --cwd "$PWD" --no-focus`, then read `.result.pane.pane_id` from the JSON |
-| Not inside tmux | `tmux new-session -d -s st-<nonce> -c "$PWD" -P -F '#{pane_id}'` (a new name each time), then you run `tmux attach -t st-<nonce>` in another terminal | not needed |
+| Open a pane beside you | `tmux split-window -d -h -c "$(pwd)" -P -F '#{pane_id}'` | `herdr pane split --current --direction right --cwd "$(pwd)" --no-focus`, then read `.result.pane.pane_id` from the JSON |
+| Not inside tmux | `tmux new-session -d -s st-<nonce> -c "$(pwd)" -P -F '#{pane_id}'` (a new name each time), then you run `tmux attach -t st-<nonce>` in another terminal | not needed |
 | Send a command | `tmux send-keys -t <pane> -l -- "$line"` then `tmux send-keys -t <pane> Enter` | `herdr pane run <pane> "$line"` |
 | Wait for the end marker | the wait loop below | `herdr pane wait-output <pane> --regex '__ST_<nonce>_rc=[0-9]+_host=' --source visible --timeout <ms>` |
 | Read output | `tmux capture-pane -p -J -t <pane> -S -300` | `herdr pane read <pane> --source recent-unwrapped --lines 300` |
