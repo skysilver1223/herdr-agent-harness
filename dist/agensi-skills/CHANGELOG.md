@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4 (2026-12)
+
+- The plugin no longer includes `shared-terminal`. The directory's policy check refused 1.0.3 for offering a general-purpose tool (one that runs any command) next to the plugin's scoped skills. The skill is unchanged on the `docs` branch and in the source; install it by copying. README and PRIVACY.md describe it in a separate section, and `cross-agent-relay` offers a pane relay only when it is installed.
+
 ## 1.0.3 (2026-12)
 
 - The plugin now ships only what the skills need to run: skills, templates, policies, the relay registry, the README, PRIVACY.md, and licenses. MANUAL.md, CHANGELOG.md, and the per-skill READMEs moved to the `docs` branch of agent-workflow-skills, because the directory's automated review could not read that much text. Their content is unchanged.
