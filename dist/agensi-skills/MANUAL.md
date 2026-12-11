@@ -1,6 +1,6 @@
 # Agent Workflow Skills: User Manual
 
-Version 1.0.1
+Version 1.0.2
 
 This manual covers all eight skills in this collection: what each one does, how to install it for your agent, how to use it, which files it writes, and what to do when something goes wrong. It is based only on the skill files themselves (each `SKILL.md`, the templates, the review policy, and the agent registry). If this manual and a `SKILL.md` ever seem to disagree, the `SKILL.md` is what your agent follows.
 
@@ -112,7 +112,7 @@ The registry template (`cross-agent-relay/agents.example.yaml`) ships entries fo
 
 ### 3.1 As a Claude Code plugin
 
-This folder is a Claude Code plugin named `agent-workflow-skills` (display name "Agent Workflow Skills", version 1.0.1). Two files in `.claude-plugin/` make that work:
+This folder is a Claude Code plugin named `agent-workflow-skills` (display name "Agent Workflow Skills", version 1.0.2). Two files in `.claude-plugin/` make that work:
 
 - `plugin.json` describes the plugin and lists two skill locations: `./` (this folder, which holds the four standalone skill folders) and `./spec-plan-work-review-kit` (which holds the four `workflow-*` skill folders).
 - `marketplace.json` is a marketplace with one plugin. The marketplace is also named `agent-workflow-skills`, and the plugin's source is this folder (`./`).
@@ -1413,7 +1413,7 @@ The Task stays `done` with its changes uncommitted, and the coordinator notes `d
 
 ## 9. Version, origin, and license
 
-- **Version:** 1.0.1 (1.0.0 was the first public release; see [CHANGELOG.md](CHANGELOG.md)). Every skill went through independent reviews that walked its routines end to end in scratch repositories, and the findings were fixed before release.
+- **Version:** 1.0.2 (1.0.0 was the first public release; see [CHANGELOG.md](CHANGELOG.md)). Every skill went through independent reviews that walked its routines end to end in scratch repositories, and the findings were fixed before release.
 - **Origin:** these skills were originally built by skysilver1223 as part of herdr-agent-harness (https://github.com/skysilver1223/herdr-agent-harness), an agent harness that runs Claude Code, Codex CLI, and other agents side by side in a terminal multiplexer with specs, task contracts, evidence, and cross-vendor review. They were rewritten to work on their own, without that harness's CLI.
 - **License:** MIT. See [LICENSE](LICENSE); each skill folder also carries its own copy.
 - **More:** [README.md](README.md) for the overview, and the README in each standalone skill folder and in the kit folder for examples.
