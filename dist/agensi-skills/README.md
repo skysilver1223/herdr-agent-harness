@@ -75,13 +75,15 @@ After a plugin install, set a project up by asking your agent (for example "Set 
 
 ## Install by Copying
 
-Copy the skill folders you want into your agent's skills directory (for example `.claude/skills/`, `.agents/skills/`, or `.github/skills/`). For the kit, copy the four `workflow-*` folders together with `intent-driven-code-review` and `safe-agent-handover`. Each skill's README lists the locations for every agent.
+Copy the skill folders you want into your agent's skills directory (for example `.claude/skills/`, `.agents/skills/`, or `.github/skills/`). For the kit, copy the four `workflow-*` folders together with `intent-driven-code-review` and `safe-agent-handover`. Each skill's README (on the `docs` branch, see below) lists the locations for every agent.
 
 ## Documentation
 
-- [MANUAL.md](MANUAL.md): the full manual: installation for each agent, every skill's procedure, files, safety rules, and troubleshooting.
-- [CHANGELOG.md](CHANGELOG.md): version history.
-- Each standalone skill folder and the kit folder has its own README with examples.
+The plugin itself ships only what the skills need to run. The longer documents live on this repository's `docs` branch, which is the full source tree:
+
+- [MANUAL.md](https://github.com/skysilver1223/agent-workflow-skills/blob/docs/MANUAL.md): the full manual: installation for each agent, every skill's procedure, files, safety rules, and troubleshooting.
+- [CHANGELOG.md](https://github.com/skysilver1223/agent-workflow-skills/blob/docs/CHANGELOG.md): version history.
+- A README with examples for each standalone skill and for the kit, for example [cross-agent-relay/README.md](https://github.com/skysilver1223/agent-workflow-skills/blob/docs/cross-agent-relay/README.md) and [spec-plan-work-review-kit/README.md](https://github.com/skysilver1223/agent-workflow-skills/blob/docs/spec-plan-work-review-kit/README.md).
 
 ## Support
 

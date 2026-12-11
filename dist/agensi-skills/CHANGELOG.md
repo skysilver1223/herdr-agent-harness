@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 (2026-12)
+
+- The plugin now ships only what the skills need to run: skills, templates, policies, the relay registry, the README, PRIVACY.md, and licenses. MANUAL.md, CHANGELOG.md, and the per-skill READMEs moved to the `docs` branch of agent-workflow-skills, because the directory's automated review could not read that much text. Their content is unchanged.
+- `workflow-guide` no longer points to the kit README for the setup commit; its own "Setting up a project" paragraph covers it.
+
 ## 1.0.2 (2026-12)
 
 - Removed the icon file from the plugin. The directory's automated review asks plugins to ship no images they do not need; the listing keeps the icon it saved at first submission, and Claude Code does not use the file.
