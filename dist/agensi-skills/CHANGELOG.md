@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.1 (2026-12)
+
+- `cross-agent-relay`: the registry's run commands no longer set a permission mode or an approval flag (Claude Code, Codex CLI, Grok Build) or turn off questions (GitHub Copilot CLI), and agy's settings no longer pre-allow its URL reader, which `agy -p` did not offer anyway. Each stays read-only through its tool list, deny rules, or read-only sandbox. The rule now also forbids any permission mode other than plan. These commands were not re-tested against the CLIs after the change.
+- README: states that a relay to Claude Code starts a second Claude Code, with its tools and settings.
+
 ## 1.0.0 (2026-12)
 
 First public release.

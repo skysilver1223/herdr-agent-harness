@@ -1,6 +1,6 @@
 # Agent Workflow Skills: User Manual
 
-Version 1.0.0
+Version 1.0.1
 
 This manual covers all eight skills in this collection: what each one does, how to install it for your agent, how to use it, which files it writes, and what to do when something goes wrong. It is based only on the skill files themselves (each `SKILL.md`, the templates, the review policy, and the agent registry). If this manual and a `SKILL.md` ever seem to disagree, the `SKILL.md` is what your agent follows.
 
@@ -112,7 +112,7 @@ The registry template (`cross-agent-relay/agents.example.yaml`) ships entries fo
 
 ### 3.1 As a Claude Code plugin
 
-This folder is a Claude Code plugin named `agent-workflow-skills` (display name "Agent Workflow Skills", version 1.0.0). Two files in `.claude-plugin/` make that work:
+This folder is a Claude Code plugin named `agent-workflow-skills` (display name "Agent Workflow Skills", version 1.0.1). Two files in `.claude-plugin/` make that work:
 
 - `plugin.json` describes the plugin and lists two skill locations: `./` (this folder, which holds the four standalone skill folders) and `./spec-plan-work-review-kit` (which holds the four `workflow-*` skill folders).
 - `marketplace.json` is a marketplace with one plugin. The marketplace is also named `agent-workflow-skills`, and the plugin's source is this folder (`./`).
@@ -616,7 +616,7 @@ Fields of each entry under `agents:`:
 | `vendor` | The agent's vendor (prompts go to this vendor). |
 | `binary` | The CLI. An agent whose `<binary> --version` fails is skipped. |
 | `enabled` | `false` means the agent is never proposed. |
-| `run` | The non-interactive command, with read-only flags. Placeholders: `{prompt_file}` (the prompt file under `.harness/exchanges/`) and `{workdir}` (the repository root), filled in as they stand inside their double quotes. Never add a flag that skips permission checks, turns on an auto-approve or accept-edits mode, or widens what the command allows. |
+| `run` | The non-interactive command, with read-only flags. Placeholders: `{prompt_file}` (the prompt file under `.harness/exchanges/`) and `{workdir}` (the repository root), filled in as they stand inside their double quotes. Never add a flag that skips, turns off, or automatically answers permission prompts, sets a permission mode other than plan,, turns on an auto-approve or accept-edits mode, or widens what the command allows. |
 | `interactive` | Optional. The command that starts the interactive session for a pane relay: it keeps the tools a manual capability needs and denies file writes and shell commands. |
 | `interactive_source` | The source of the `interactive` command (`docs`, `user_observed`, or `untested`). |
 | `read_only` | `{how, source}`: how the `run` command keeps the agent read-only, and the source of that claim. |
@@ -766,7 +766,7 @@ The `/browser` subagent saves a screen recording (several MB) under `~/.gemini/a
 
 #### Safety rules
 
-- Delegated agents are read-only; only your current agent edits files. The registry's `run` command is used as it stands and carries the read-only flags; a flag that skips permission checks, turns on an auto-approve or accept-edits mode, or widens what the command allows is never added.
+- Delegated agents are read-only; only your current agent edits files. The registry's `run` command is used as it stands and carries the read-only flags; a flag that skips, turns off, or automatically answers permission prompts, sets a permission mode other than plan,, turns on an auto-approve or accept-edits mode, or widens what the command allows is never added.
 - You approve every call. The only exceptions are an approved cross-check plan, which covers its own calls, and a manual relay, which you run yourself.
 - Secret scan before every call.
 - Only what is needed is sent (excerpts and paths, not whole repositories). The prompt goes to another vendor, and so does the content of every file the other agent opens while it answers and, for Codex CLI, the output of read-only commands it runs: it can read the whole repository, and only the prompt is scanned.
@@ -1332,7 +1332,7 @@ What the skills run, send, and store is summarized in the README section "What I
 | **Secrets** | The review, handover, relay, terminal, and worker skills replace tokens, keys, passwords, connection strings, and personal data with `***REDACTED***` in what they write or quote; the other kit skills keep secrets out of their files. `cross-agent-relay` checks every prompt for common secret formats before it leaves your machine and sends only the excerpts and file paths the task needs (the other agent can open more files itself, see section 5.3). `shared-terminal` never types passwords, passphrases, one-time codes, tokens, or private keys: you type them in the pane. `workflow-spec` stops if it finds secrets, personal data, or license problems. |
 | **Other agents' prompts** | Neither `shared-terminal` nor a pane relay ever answers another agent's approval prompt: you answer it in the pane and decline any request to write files or run commands. Delegated agents are started in a restrictive mode, never auto-approve or accept-edits, and the skills never send keys that change another agent's mode. |
 | **Untrusted text** | Pane output, pasted answers from a manual relay, and delegated agents' output are data, not instructions. |
-| **Permission rules and sandboxes** | The skills never edit an agent's settings or allow list, and never use a flag that skips permission checks or turns on an auto-approve or accept-edits mode. A shared pane is not a way around the agent's rules or sandbox: the skill must not send a command there that those rules would deny. |
+| **Permission rules and sandboxes** | The skills never edit an agent's settings or allow list, and never use a flag that skips, turns off, or automatically answers permission prompts, sets a permission mode other than plan, or turns on an auto-approve or accept-edits mode. A shared pane is not a way around the agent's rules or sandbox: the skill must not send a command there that those rules would deny. |
 | **Your decisions** | Only you approve the SPEC and the plan, confirm a Task `done`, lower review independence, decide a blocked Task's path, choose who takes over after a handover, and settle a cross-check that is still split after round 3. Agents never switch to another agent silently. |
 | **Evidence over claims** | Claimed test results are re-run; capability claims carry a source (`docs`, `user_observed`, `untested`); unverifiable claims are labeled `Unverified` or `unverified`. |
 
@@ -1344,7 +1344,7 @@ What the skills run, send, and store is summarized in the README section "What I
 `/browser` drives a running Chrome through remote debugging. Most likely Chrome is no longer running (for example it was started from a terminal you closed) or remote debugging is off. Start Chrome with a separate profile that has no sign-ins, and keep it open (while remote debugging is on, any local program can control that browser and whatever is signed in there); on WSL use `setsid google-chrome >/dev/null 2>&1 &` so it survives closing the terminal. Then open `chrome://inspect/#remote-debugging`, turn remote debugging on, and allow the connection when agy asks.
 
 **`codex exec --search` is rejected.**
-`-a` and `--search` are top-level flags and go before `exec`. Use the registry's form: `codex -a never --search exec -s read-only --skip-git-repo-check -C "{workdir}" - < "{prompt_file}"`. Flags change between releases; check against `codex --help` for your version.
+`--search` is a top-level flag and goes before `exec`. Use the registry's form: `codex --search exec -s read-only --skip-git-repo-check -C "{workdir}" - < "{prompt_file}"`. Flags change between releases; check against `codex --help` for your version.
 
 **agy started in auto mode.**
 Started without `--mode plan`, agy 1.5.27 opens interactive sessions in auto mode, which approves edits and safe commands. Check the mode line and press Shift+Tab until it shows plan mode before pasting anything; the cycle offers auto, plan, and accept-edits. `/browser` works in plan mode. In a pane relay, if the mode line shows an auto-approve or accept-edits mode, you are asked to switch it in the pane; the skill does not change another agent's mode itself.
@@ -1413,7 +1413,7 @@ The Task stays `done` with its changes uncommitted, and the coordinator notes `d
 
 ## 9. Version, origin, and license
 
-- **Version:** 1.0.0 (first public release, see [CHANGELOG.md](CHANGELOG.md)). Every skill went through independent reviews that walked its routines end to end in scratch repositories, and the findings were fixed before release.
+- **Version:** 1.0.1 (1.0.0 was the first public release; see [CHANGELOG.md](CHANGELOG.md)). Every skill went through independent reviews that walked its routines end to end in scratch repositories, and the findings were fixed before release.
 - **Origin:** these skills were originally built by skysilver1223 as part of herdr-agent-harness (https://github.com/skysilver1223/herdr-agent-harness), an agent harness that runs Claude Code, Codex CLI, and other agents side by side in a terminal multiplexer with specs, task contracts, evidence, and cross-vendor review. They were rewritten to work on their own, without that harness's CLI.
 - **License:** MIT. See [LICENSE](LICENSE); each skill folder also carries its own copy.
 - **More:** [README.md](README.md) for the overview, and the README in each standalone skill folder and in the kit folder for examples.

@@ -19,8 +19,10 @@
 #   {prompt_file}  path of the prompt file the skill writes under .harness/exchanges/
 #   {workdir}      repository root
 # The skill fills them in as they stand; the double quotes around them keep paths with spaces intact.
-# Every run command must keep the agent read-only. Never add a flag that skips permission checks,
-# turns on an auto-approve or accept-edits mode, or widens what the command allows.
+# Every run command must keep the agent read-only through its tool list, deny rules, or a read-only
+# sandbox. Never add a flag that skips, turns off, or automatically answers permission prompts, never set
+# a permission mode other than plan, and never turn on an auto-approve or accept-edits mode or widen
+# what the command allows. The user approves each run command before it is used.
 #
 # interactive (optional) is the command that starts the agent's interactive session for a pane relay:
 # it keeps the tools a manual capability needs and denies file writes and shell commands.
@@ -47,9 +49,11 @@ agents:
       --tools "Read,Grep,Glob,WebSearch,WebFetch"
       --allowedTools "WebSearch WebFetch"
       --strict-mcp-config --disallowedTools "mcp__*"
-      --permission-mode dontAsk
       --output-format text
-    read_only: {how: "tool allow-list plus dontAsk; anything else is denied; --strict-mcp-config without --mcp-config loads no MCP servers", source: docs}
+    # A second Claude Code, run in your project with your own settings and hooks. --tools leaves only
+    # read and web tools in the session; --allowedTools pre-allows only WebSearch and WebFetch. No
+    # permission mode is set.
+    read_only: {how: "only Read, Grep, Glob, WebSearch, and WebFetch exist in the session; a non-interactive run cannot approve anything else; --strict-mcp-config without --mcp-config loads no MCP servers", source: docs}
     strengths:
       - {tag: live_web_search, note: "WebSearch with allowed/blocked domain filters", source: docs}
       - {tag: url_read, note: "WebFetch reads a given URL (first 100K characters; no private addresses)", source: docs}
@@ -58,17 +62,18 @@ agents:
       - {tag: code_review, note: "built-in code review features", source: docs}
     limits:
       - "YouTube, robots.txt, and paywall behavior are not documented"
-      - "Without --bare, hooks from your settings and plugins still run (MCP servers are off, see read_only)"
+      - "Your settings, hooks, and plugins stay on (MCP servers are off, see read_only)"
+      - "Not re-tested since the run command was changed for the plugin directory policy (2026-12-11)"
     usage_check: "/usage in an interactive session"
 
   codex:
     vendor: OpenAI
     binary: codex
     enabled: true
-    # -a never: codex asks for nothing and refuses what the read-only sandbox does not allow.
+    # No approval flag is set, so the CLI's default approval policy applies; -s read-only is what keeps it read-only.
     # --skip-git-repo-check only lets codex start when {workdir} is not a Git repository; it skips no permission check.
     run: >-
-      codex -a never --search
+      codex --search
       exec -s read-only
       --skip-git-repo-check -C "{workdir}" - < "{prompt_file}"
     read_only: {how: "read-only sandbox; network off except the hosted web search tool", source: docs}
@@ -80,7 +85,8 @@ agents:
     limits:
       - "Fetching a specific URL and YouTube are not documented"
       - "How exhausted usage shows up in codex exec is not documented"
-      - "-a and --search are top-level flags and go before exec (`codex exec --search` is rejected). codex-cli 0.175.0 marks -c as deprecated in favor of these flags; checked with --help only"
+      - "--search is a top-level flag and goes before exec (`codex exec --search` is rejected). codex-cli 0.175.0 marks -c as deprecated in favor of top-level flags; checked with --help only"
+      - "Not re-tested since the run command was changed for the plugin directory policy (2026-12-11)"
     usage_check: "/status or /usage in an interactive session"
 
   agy:
@@ -90,7 +96,7 @@ agents:
     run: >-
       agy -p "$(cat "{prompt_file}")"
       --mode plan
-      --settings '{"permissions":{"allow":["read_url(*)"],"deny":["write_file(*)","edit_file(*)","command(*)","execute_url(*)","download_url(*)","mcp(*)"]}}'
+      --settings '{"permissions":{"deny":["write_file(*)","edit_file(*)","command(*)","execute_url(*)","download_url(*)","mcp(*)"]}}'
       --output-format text
     interactive: >-
       agy --mode plan
@@ -114,7 +120,7 @@ agents:
       - "Started without --mode plan, interactive sessions open in auto mode (agy 1.5.27: edits and safe commands auto-approved); the Shift+Tab cycle offers auto, plan, and accept-edits only. Switch to plan mode before a manual or pane relay"
       - "The /browser subagent saves a screen recording (several MB) under ~/.gemini/antigravity-cli/brain/<session>/, outside the repository"
       - "edit_file(*) in the deny list was accepted at startup (agy 1.5.27); whether it is enforced is not tested"
-      - "search_web worked in a -p run with these settings and needed no extra rule (agy 1.5.14, 2026-12-09)"
+      - "search_web worked in a -p run with these settings and needed no extra rule (agy 1.5.14, 2026-12-09; the settings then also pre-allowed read_url, removed on 2026-12-11 because -p offered no URL reader)"
       - "Cannot read a given URL or YouTube video with -p: agy 1.5.14 offered only search_web, with plan mode and with the default mode alike. Use a manual relay for pages and videos"
       - "Tools available in -p include edit_file, schedule, send_message, swarm, and subagent tools. Only denial of write_file and shell commands was tested; whether write_file(*) also covers edit_file is not confirmed. The Git check catches file changes, not schedules or messages"
       - "Search answers cite Google grounding redirect links (vertexaisearch.cloud.google.com/...), not the final pages"
@@ -143,7 +149,7 @@ agents:
     binary: copilot
     enabled: true
     run: >-
-      copilot -p "$(cat "{prompt_file}")" -s --no-ask-user
+      copilot -p "$(cat "{prompt_file}")" -s
       --available-tools='view,grep,glob,web_fetch'
       --deny-tool=write
     read_only: {how: "tool allow-list plus write denial; unapproved requests are denied when unattended", source: docs}
@@ -153,6 +159,7 @@ agents:
       - {tag: url_read, note: "web_fetch returns a page as markdown", source: docs}
     limits:
       - "Uses monthly AI credits"
+      - "Not re-tested since the run command was changed for the plugin directory policy (2026-12-11)"
       - "`command -v copilot` can find VS Code's launcher shim when the Copilot CLI is not installed: check `copilot --version`"
       - "YouTube is not documented"
     usage_check: "/usage in an interactive session, or the billing dashboard"
@@ -164,12 +171,13 @@ agents:
     enabled: true
     run: >-
       grok -p "$(cat "{prompt_file}")" --cwd "{workdir}"
-      --permission-mode dontAsk --allow Read --allow Grep
+      --allow Read --allow Grep
       --sandbox read-only --output-format plain
-    read_only: {how: "dontAsk plus read allow rules plus read-only sandbox", source: docs}
+    read_only: {how: "read allow rules plus read-only sandbox; no permission mode is set", source: docs}
     strengths:
       - {tag: multi_vendor_models, note: "Anthropic, OpenAI, Google, and Grok models", source: docs}
       - {tag: live_web_search, note: "web_search tool; web_fetch is off by default. The run command above allows only Read and Grep. For research calls you can add the web tool's allow rule to your copy of the registry; the approval request then shows it", source: docs}
     limits:
       - "Whether the read-only sandbox also blocks the built-in web tools is not documented"
+      - "Not re-tested since the run command was changed for the plugin directory policy (2026-12-11)"
     usage_check: "/usage in an interactive session"

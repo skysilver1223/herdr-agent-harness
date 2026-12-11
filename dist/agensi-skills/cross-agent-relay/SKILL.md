@@ -1,6 +1,6 @@
 ---
 name: cross-agent-relay
-version: 1.0.0
+version: 1.0.1
 description: Hands a sub-task to another installed AI agent CLI that is better suited to it (for example live web or Google-grounded search or a second vendor's code review), runs it read-only after user approval and a secret scan, and records the exchange. For capabilities that exist only in another agent's interactive session, such as reading a page or video the current agent cannot, prepares a manual relay that the user runs and pastes back, or runs it in a visible terminal pane with the shared-terminal skill. For important results, runs a cross-check in which a second agent verifies the answer claim by claim and the two exchange rebuttals for up to 3 rounds until they agree; if they still disagree, the user decides. Use when the user asks to ask, delegate to, or compare with another agent (Claude Code, Codex CLI, agy, Gemini CLI, GitHub Copilot CLI, Grok Build), wants a second opinion, or wants a research or review result verified by a different model or vendor. Not limited to coding.
 license: MIT
 compatibility: Claude Code, Cursor, GitHub Copilot, Codex CLI, and any agent supporting SKILL.md in a Git repository
@@ -19,7 +19,7 @@ Different agents are good at different things: one has live web search, another 
 
 ## Ground Rules
 
-- **Delegated agents are read-only.** They research, read, review, and answer. Only you edit files. Use the registry's `run` command as it stands; it carries the read-only flags. Never add a flag that skips permission checks, turns on an auto-approve or accept-edits mode, or widens what the command allows.
+- **Delegated agents are read-only.** They research, read, review, and answer. Only you edit files. Use the registry's `run` command as it stands; it carries the read-only flags. Never add a flag that skips, turns off, or automatically answers permission prompts, sets a permission mode other than plan,, turns on an auto-approve or accept-edits mode, or widens what the command allows.
 - **The user approves every call.** Show what will be sent and to whom, then wait for approval. The only exceptions are an approved cross-check plan (Procedure B), which covers its own rebuttal calls, and a manual relay, which the user runs personally.
 - **Scan for secrets before every call**, including calls inside an approved cross-check. Redact or stop.
 - **Send only what is needed.** Excerpts and file paths, not whole repositories. The prompt goes to another vendor, and so does the content of every file the other agent opens while it answers and, for Codex CLI, the output of read-only commands it runs: it can read the whole repository, and only the prompt is scanned.
