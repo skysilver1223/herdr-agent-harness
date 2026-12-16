@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.0.4 (2026-12)
+
+- The plugin no longer includes `shared-terminal`. The directory's policy check refused 1.0.3 for offering a general-purpose tool (one that runs any command) next to the plugin's scoped skills. The skill is unchanged on the `docs` branch and in the source; install it by copying. README and PRIVACY.md describe it in a separate section, and `cross-agent-relay` offers a pane relay only when it is installed.
+
+## 1.0.3 (2026-12)
+
+- The plugin now ships only what the skills need to run: skills, templates, policies, the relay registry, the README, PRIVACY.md, and licenses. MANUAL.md, CHANGELOG.md, and the per-skill READMEs moved to the `docs` branch of agent-workflow-skills, because the directory's automated review could not read that much text. Their content is unchanged.
+- `workflow-guide` no longer points to the kit README for the setup commit; its own "Setting up a project" paragraph covers it.
+
+## 1.0.2 (2026-12)
+
+- Removed the icon file from the plugin. The directory's automated review asks plugins to ship no images they do not need; the listing keeps the icon it saved at first submission, and Claude Code does not use the file.
+
+## 1.0.1 (2026-12)
+
+- `cross-agent-relay`: the registry's run commands no longer set a permission mode or an approval flag (Claude Code, Codex CLI, Grok Build) or turn off questions (GitHub Copilot CLI), and agy's settings no longer pre-allow its URL reader, which `agy -p` did not offer anyway. Each stays read-only through its tool list, deny rules, or read-only sandbox. The rule now also forbids any permission mode other than plan. These commands were not re-tested against the CLIs after the change.
+- README: states that a relay to Claude Code starts a second Claude Code, with its tools and settings.
+
 ## 1.0.0 (2026-12)
 
 First public release.

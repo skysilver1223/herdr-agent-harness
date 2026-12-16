@@ -65,7 +65,7 @@ Every change appends one line to the Task's `history`: time, new status, who, an
 
 ## Commits, Records, and Worktrees
 
-A Task's work stays uncommitted until the user confirms it `done`. Apart from the setup commit (see the kit README; proposed again when setup files that appeared later must reach a new worktree) and a closing commit after the last milestone (step 9), commits happen at exactly two points, each only with the user's agreement; agents commit at no other time unless the user asks.
+A Task's work stays uncommitted until the user confirms it `done`. Apart from the setup commit ("Setting up a project" above; proposed again when setup files that appeared later must reach a new worktree) and a closing commit after the last milestone (step 9), commits happen at exactly two points, each only with the user's agreement; agents commit at no other time unless the user asks.
 
 | When | What | Made by | Message |
 |---|---|---|---|

@@ -11,7 +11,7 @@
     {
       "name": "agent-workflow-skills",
       "source": "./",
-      "description": "Intent-driven code review, safe handover, cross-agent relay, shared terminal, and a spec-plan-work-review workflow kit."
+      "description": "Intent-driven code review, safe handover, cross-agent relay, and a spec-plan-work-review workflow kit."
     }
   ]
 }
