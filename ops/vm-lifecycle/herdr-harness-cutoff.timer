@@ -1,0 +1,11 @@
+[Unit]
+Description=Request normal VM power-off 180 minutes after boot
+
+[Timer]
+OnBootSec=180min
+AccuracySec=1s
+RandomizedDelaySec=0
+Unit=poweroff.target
+
+[Install]
+WantedBy=timers.target

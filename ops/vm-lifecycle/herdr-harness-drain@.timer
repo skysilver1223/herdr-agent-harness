@@ -1,0 +1,11 @@
+[Unit]
+Description=Begin Harness drain 170 minutes after boot
+
+[Timer]
+OnBootSec=170min
+AccuracySec=1s
+RandomizedDelaySec=0
+Unit=herdr-harness-drain@%i.service
+
+[Install]
+WantedBy=timers.target

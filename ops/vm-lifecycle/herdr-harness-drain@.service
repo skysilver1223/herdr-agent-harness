@@ -1,0 +1,10 @@
+[Unit]
+Description=Stop new Harness assignments for %i
+
+[Service]
+Type=oneshot
+User=%i
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=30s
+ExecStart=/usr/local/libexec/herdr-harness-drain /etc/herdr-harness/%i.projects
