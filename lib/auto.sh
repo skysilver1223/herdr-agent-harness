@@ -16,7 +16,13 @@ run_log() { local l; l="$(date +%T) $*"; printf '%s\n' "$l" >>"$RUN_LOG"; printf
 # 같은 Task의 직전 줄과 같으면(착수 대기 중 재시도, 실행 중 관측) 다시 남기지 않는다. 로그에는 바뀐 것만 남는다.
 run_child() {
   local line
-  harness_child "$@"
+  if [[ "$1" == dispatch || ( "$1" == transition && ( "${3:-}" == active || "${3:-}" == reviewing ) ) ]] &&
+    dispatch_suspended; then
+    OUT="종료 준비 또는 실행 상한으로 신규 배정을 중지했습니다."
+    RC=3
+  else
+    harness_child "$@"
+  fi
   line="  $* → $( ((RC == 0)) && echo ok || echo "실패: $(last_line)")"
   if [[ "${RUN_LAST[${2:-_}]:-}" != "$line" ]]; then RUN_LAST[${2:-_}]="$line"; run_log "$line"; fi
   return "$RC"
@@ -188,6 +194,7 @@ preflight_assignment() {  # TASK ROLE NEXT REVIEWER_TIER TARGET_LEVEL
 
 failover() {  # TASK ROLE REASON DETAIL → 0 자동 처리함, 1 사용자 판단 필요
   local t="$1" role="$2" reason="$3" detail="$4" tf cur other next p k max n hand cwd rule note="" user_off=0 req
+  ! dispatch_suspended || return 1
   tf="$(task_file "$t")" || return 1
   if [[ "$role" == worker ]]; then cur="$(yget "$tf" primary_worker)" || return 1; other="$(yget "$tf" reviewer)" || return 1
   else cur="$(yget "$tf" reviewer)" || return 1; other="$(yget "$tf" primary_worker)" || return 1; fi
@@ -215,6 +222,7 @@ failover() {  # TASK ROLE REASON DETAIL → 0 자동 처리함, 1 사용자 판�
     preflight_assignment "$t" "$role" "$next" "$SP_TIER" "${SP_LEVEL:-$req}" || return 1
     note="다른 회사 에이전트가 없어 같은 회사 검토로 진행 (검토 수준 $(level_name "${SP_LEVEL:-$req}"))"
   fi
+  ! dispatch_suspended || return 1
   harness_child close "$t" "$role" --force
   n=$(( $(last_n "$ROOT/.harness/handovers" "$t-handover-" .md) + 1 ))
   hand="$ROOT/.harness/handovers/$t-handover-$n.md"
@@ -391,7 +399,8 @@ step_task() {  # TASK → STEP_PROGRESS STEP_RUNNING STEP_STOP STEP_WAIT
 }
 
 cmd_run() {
-  local m="${1:-}" max_min poll=30 in_pane=0 lock deadline started beat result="" progressed t st endl summary
+  local m="${1:-}" max_min poll=30 in_pane=0 lock started beat result="" progressed t st endl summary wait_sec
+  local -x HARNESS_RUN_DEADLINE=""
   local -a tasks=() waits=() busy=() wids=() holds=()
   local -A held=()
   [[ -n "$m" ]] || die "사용법: run MILESTONE [--max-minutes N] [--poll SEC] [--in-pane]"
@@ -442,7 +451,7 @@ cmd_run() {
   trap 'run_stop 130' INT; trap 'run_stop 143' TERM; trap 'run_stop 129' HUP; trap 'run_stop 141' PIPE
   # 결과가 나기 전에는 running. 강제 종료(SIGKILL·WSL 종료)로 이 값이 남으면 status가 중단으로 보인다.
   printf '%s running\n' "$(now)" >"$ROOT/.harness/runtime/run-$m.result"
-  started=$(date +%s); deadline=$(( started + max_min * 60 ))
+  started=$(date +%s); HARNESS_RUN_DEADLINE=$(( started + max_min * 60 ))
   beat="${HARNESS_RUN_BEAT:-600}"; [[ "$beat" =~ ^[0-9]+$ ]] && beat=$((10#$beat)) || beat=600   # 화면 요약 간격(초)
   run_log "run $m 시작 (Task ${#tasks[@]}개, 상한 ${max_min}분)"
 
@@ -462,14 +471,16 @@ cmd_run() {
       [[ "$st" == awaiting_approval || "$st" == completed ]] || { result=""; break; }
     done
     [[ -z "$result" ]] || break
-    if (( $(date +%s) >= deadline )); then result=time_limit; break; fi
+    wait_sec=$(( HARNESS_RUN_DEADLINE - $(date +%s) ))
+    if (( wait_sec <= 0 )); then result=time_limit; break; fi
     if (( progressed == 0 && ${#busy[@]} == 0 )); then
+      if [[ -e "$ROOT/.harness/runtime/drain" ]]; then result=draining; break; fi
       if (( ${#held[@]} > 0 )); then result=user_needed; else result=stuck; fi
       break
     fi
     if (( ! progressed )); then
       (( $(date +%s) - RUN_SHOWN < beat )) || run_beat "$started" "${busy[*]}" "${wids[*]}" "${holds[*]}"
-      run_nap "$poll"
+      run_nap "$(( wait_sec < poll ? wait_sec : poll ))"
     fi
   done
 
@@ -485,6 +496,7 @@ cmd_run() {
       milestone_ready) printf '\n다음: 사용자가 결과를 확인하고 승인하면 approve %s --confirm-user-approval\n' "$m" ;;
       user_needed) printf '\n다음: 위 보류 사유를 사용자와 해결한 뒤 run %s를 다시 실행한다.\n' "$m" ;;
       time_limit) printf '\n다음: 진행 중인 Agent는 그대로 둔다. run %s를 다시 실행하면 이어서 진행한다.\n' "$m" ;;
+      draining) printf '\n다음: 작업과 잠금을 대조한 후 종료 준비 표시를 해제해야 새 작업을 시작할 수 있다.\n' ;;
       stuck) printf '\n다음: 진행할 수 있는 Task가 없습니다. status로 원인을 확인한다.\n' ;;
     esac
   )"

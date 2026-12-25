@@ -156,6 +156,8 @@ harness.sh init DIR --goal "..." --worker claude --reviewer claude --review-leve
   - 끝난 run이 남긴 잠금은 완료 승인(`approve`) 때 치웁니다.
 - 진행 기록(`.harness/runtime/run-<m>.log`)에는 바뀐 것만 한 줄씩 남깁니다. 같은 Task의 직전 줄과 같은 줄(착수를 기다리는 같은 사유, 실행 중인 에이전트의 관측)은 다시 쓰지 않습니다.
 - 화면에 10분 동안 새 줄이 없으면 화면에만 요약 한 줄(실행 중·착수 대기·보류 Task)을 보여 줍니다. 로그 파일에는 쓰지 않으므로, 로그를 따라 읽는 Orchestrator를 깨우지 않습니다.
+- VM 종료 준비 시 각 프로젝트의 `.harness/runtime/drain` 표식을 만듭니다. 표식이 있으면 수동·자동 신규 작업·검토 착수와 Worker·Reviewer 기동을 막고 기존 Agent 관측과 결과 정리를 허용합니다.
+- 서버를 재기동한 뒤 작업 공간과 진행 기록을 대조하고 표식을 해제합니다. VM 종료 시각은 별도 부팅 기준 타이머로 관리합니다.
 - 정상으로 끝나면 결과를 출력의 `run_result=`, 로그 끝 요약, `status`의 "자동 진행" 열로 확인합니다.
 - 오류·중단(신호, 출력 끊김)으로 끝나면 로그 끝에 "비정상 종료" 줄을 남기고 결과를 `error`로 기록합니다. 강제 종료(SIGKILL·WSL 종료)처럼 기록할 틈이 없었던 경우도 `status`에는 `error`로 보입니다.
 
@@ -163,7 +165,8 @@ harness.sh init DIR --goal "..." --worker claude --reviewer claude --review-leve
 |---|---|
 | `milestone_ready` | 모든 Task가 승인 대기에 도달 — 사용자 완료 승인 차례 |
 | `user_needed` | 보류된 Task가 있어 사용자 판단 필요. 보류 사유는 로그 끝 요약에 있습니다 |
-| `time_limit` | 시간 상한(`--max-minutes`, 기본 `limits.run_max_minutes` 240분) 도달. 다시 실행하면 이어서 진행합니다 (도는 에이전트는 그대로) |
+| `time_limit` | 시간 상한(`--max-minutes`, 기본 `limits.run_max_minutes` 240분) 도달. 상한 이후 신규 착수와 기동을 막습니다. 기존 에이전트는 유지합니다 |
+| `draining` | 종료 준비 중이고 이번 순회에서 진행 중인 작업이 관측되지 않았습니다. 표식을 해제할 때까지 신규 배정을 중지합니다 |
 | `stuck` | 진행할 수 있는 Task가 없음 |
 | `error` | 오류·중단으로 끝남. 로그 끝 줄과, `--in-pane`이면 남은 Pane의 오류를 확인합니다 |
 

@@ -386,9 +386,9 @@ do_transition() {
   [[ "$TRANSITIONS" == *" $from>$to "* ]] || die "허용되지 않은 전이: $from -> $to ($task)"
   case "$to" in
     ready) gate_ready "$task" ;;
-    active) gate_active "$task" "$tf" ;;
+    active) require_dispatch_open; gate_active "$task" "$tf" ;;
     submitted) gate_submitted "$task" "$tf" ;;
-    reviewing) gate_reviewing "$task" "$tf" ;;
+    reviewing) require_dispatch_open; gate_reviewing "$task" "$tf" ;;
     changes_requested|awaiting_approval) gate_review "$task" "$tf" "$to" ;;
     handover_required)
       compgen -G "$ROOT/.harness/handovers/$task-handover-*.md" >/dev/null ||

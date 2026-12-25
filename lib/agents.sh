@@ -138,6 +138,7 @@ cmd_dispatch() {
   done
   [[ "$role" == worker || "$role" == reviewer ]] || die "ROLE은 worker 또는 reviewer입니다."
   require_human dispatch
+  require_dispatch_open
 
   local tf status provider n att=0 worker_provider="" cwd meta old max_rework
   tf="$(task_file "$task")"
@@ -208,6 +209,7 @@ cmd_dispatch() {
     die "Context Packet에 Secret 의심 패턴이 있어 보내지 않습니다. Task·SPEC·Review에서 값을 지운 뒤 다시 dispatch한다."
   if [[ "$role" == worker ]]; then record="$(att_record "$task" "$n")"; else record="$(rev_record "$task" "$n")"; fi
 
+  require_dispatch_open
   hcap herdr pane split --current --direction right --cwd "$cwd" --no-focus --env "HARNESS_AGENT=$task-$role"
   (( RC == 0 )) || die "herdr pane split 실패: $OUT"
   local pane

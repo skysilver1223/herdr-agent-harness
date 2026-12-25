@@ -477,6 +477,33 @@ has "run_result=milestone_ready" && ok "교체 뒤 끝까지" || ng "run 결과"
 check "교체 뒤 다시 착수한 줄도 로그에 남김 (상태를 바꾼 교체가 직전 줄을 지움)" test "$(grep -c 'transition task-058 active → ok' "$P/.harness/runtime/run-milestone-056.log")" -eq 2
 check "교체가 섞인 run 로그도 같은 줄이 이어지지 않음" run_log_clean "$P/.harness/runtime/run-milestone-056.log"
 H provider on codex >/dev/null
+write_task task-059 milestone-057 drain.txt "test -f drain.txt"
+commit_all "m57 배정 중지"
+expect_ok "milestone-057 계획 승인" H approve-plan milestone-057 --confirm-user-approval
+HARNESS_RUN_DEADLINE=1 expect_fail "실행 상한을 지난 착수 거절" "신규 배정을 중지" H transition task-059 active
+touch "$P/.harness/runtime/drain"
+expect_ok "run 종료 준비" H run milestone-057 --max-minutes 2 --poll 1
+has "run_result=draining" && ok "종료 준비 결과 기록" || ng "종료 준비 결과" "$LAST"
+expect_fail "종료 준비 중 수동 착수 거절" "신규 배정을 중지" H transition task-059 active
+check "종료 준비 중 Task는 ready 유지" grep -q '^status: .*ready' "$P/.harness/tasks/task-059.yaml"
+rm -f "$P/.harness/runtime/drain"
+expect_ok "종료 준비 해제 후 수동 착수" H transition task-059 active
+touch "$P/.harness/runtime/drain"
+N_DRAIN="$(cat "$FAKE/count")"
+expect_fail "종료 준비 중 이미 active인 Worker의 새 기동 거절" "신규 배정을 중지" H dispatch task-059 worker
+check "종료 준비 중 새 Pane을 만들지 않음" test "$(cat "$FAKE/count")" = "$N_DRAIN"
+rm -f "$P/.harness/runtime/drain"
+expect_ok "종료 준비 해제 후 Worker 기동" H dispatch task-059 worker
+expect_ok "Worker 제출 완료" H transition task-059 submitted
+expect_ok "제출한 Worker 정리" H close task-059 worker
+touch "$P/.harness/runtime/drain"
+expect_fail "종료 준비 중 수동 검토 착수 거절" "신규 배정을 중지" H transition task-059 reviewing
+expect_ok "종료 준비 중 자동 검토 착수도 보류" H run milestone-057 --max-minutes 2 --poll 1
+has "run_result=draining" && ok "검토 착수 대기 상태로 종료" || ng "검토 착수 대기 결과" "$LAST"
+check "검토자는 배정되기 전까지 Task의 submitted 상태 유지" grep -q '^status: .*submitted' "$P/.harness/tasks/task-059.yaml"
+rm -f "$P/.harness/runtime/drain"
+expect_ok "종료 준비 해제 후 run 계속" H run milestone-057 --max-minutes 2 --poll 1
+has "run_result=milestone_ready" && ok "종료 준비 해제 후 완료 대기" || ng "종료 준비 해제 후 run 결과" "$LAST"
 check "임시 파일이 남지 않음 (자동 진행 견본)" bash -c "test -z \"\$(find '$P' -name '.harness-tmp.*')\""
 P="$P_SAVE"
 

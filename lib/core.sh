@@ -27,6 +27,19 @@ hcap() { RC=0; OUT="$("$@" 2>&1)" || RC=$?; }
 # 하위 명령을 별도 프로세스로 실행한다. 게이트가 die해도 호출자(run 등)는 살아남는다.
 harness_child() { hcap bash "$HARNESS_BIN" -C "$ROOT" "$@"; }
 
+# VM 종료 준비 표시와 run 마감은 새 착수·기동만 차단한다.
+dispatch_suspended() {
+  [[ -e "$ROOT/.harness/runtime/drain" ]] && return 0
+  [[ "${HARNESS_RUN_DEADLINE:-}" =~ ^[1-9][0-9]{0,15}$ ]] &&
+    (( $(date +%s) >= HARNESS_RUN_DEADLINE ))
+}
+
+require_dispatch_open() {
+  if dispatch_suspended; then
+    die "종료 준비 또는 실행 상한으로 신규 배정을 중지했습니다."
+  fi
+}
+
 # 같은 디렉터리의 임시 파일에 쓴 뒤 mv한다. 중간 실패가 반쪽 파일을 남기지 않는다.
 write_atomic() {
   local dst="$1" tmp
